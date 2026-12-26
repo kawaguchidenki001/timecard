@@ -251,7 +251,7 @@ body.tv .note{font-size:2vh;margin-bottom:.8vh;border-radius:.5vh}
 <dialog id="dlg"></dialog>
 <script>
 'use strict';
-var APP_VER = 8;
+var APP_VER = 9;
 /* ===== 小道具 ===== */
 var COL = [ // [地, 文字, 帯]
  ['#E3E6EA','#36424C','#7C8A95'],['#CFE3FB','#0B3D78','#2F78C8'],['#CDEBD3','#14532D','#2E9B55'],['#FDDDB8','#6E3403','#E08A25'],
@@ -381,12 +381,12 @@ function demo(p) {
     for (var i = 0; i < 21; i++) {
       if (dcls(plus(t, i)) === 'sun') continue;
       E.push(e(i, B, s2, i % 5 === 0 ? '8:00 集合' : ''), e(i, C, i % 7 < 4 ? s1 : s3), e(i, X, i % 7 < 4 ? s1 : s3), e(i, Y, s2));
-      if (i % 3 === 0) E.push(e(i, A, '現場調査', '10:00 市役所', '午前'), e(i, A, '事務所', '', '午後')); else E.push(e(i, A, '事務所'));
+      if (i % 3 === 0) E.push(e(i, A, s3, '10:00 市役所', '午前'), e(i, A, '事務所', '', '午後')); else E.push(e(i, A, '事務所'));
       E.push(i % 7 === 2 ? e(i, D, '休み') : e(i, D, s1, i % 7 === 3 ? '高所作業車' : ''));
       if (i % 7 !== 4) E.push(e(i, F, i % 7 === 1 ? s3 : s2)); if (i % 7 > 1) E.push(e(i, Z, s1, '', i % 7 === 5 ? '夜間' : '終日'));
     }
     DEMO = { ok: true, ver: 3, offs: [], rev: '1', name: '現場予定ボード', people: [A, B, C, D, F].map(function (n) { return { n: n, g: '社員' }; }).concat([X, Y, Z].map(function (n) { return { n: n, g: '協力業者' }; })),
-      sites: [['事務所', 1], ['現場調査', 7], ['休み', 0], [s1, 2, '○○小', '見本建設'], [s2, 3, '', '見本工業'], [s3, 4]].map(function (a) { return { n: a[0], c: a[1], on: true, k: a[2] || '', m: a[3] || '' }; }), entries: E };
+      sites: [['事務所', 1], ['休み', 0], [s1, 2, '○○小', '見本建設'], [s2, 3, '', '見本工業'], [s3, 4]].map(function (a) { return { n: a[0], c: a[1], on: true, k: a[2] || '', m: a[3] || '' }; }), entries: E };
   }
   var ns = function (n) { if (!DEMO.sites.some(function (s) { return s.n === n; })) DEMO.sites.push({ n: n, c: DEMO.sites.length % 10 + 1, on: true }); };
   if (p.a === 'save') {
@@ -403,6 +403,12 @@ function demo(p) {
 /* ===== 表示の部品 ===== */
 var $ = function (id) { return document.getElementById(id); };
 function siteCol(n) { var s = S.data && S.data.sites.filter(function (x) { return x.n === n; })[0]; return COL[s ? s.c : 0]; }
+/* 選択肢に出す現場。「現場調査」は使わないので出さず、「事務所」「休み」はいつも最後に並べる */
+var LAST = ['事務所', '休み'], HIDE = ['現場調査'];
+function sitesList() {
+  return S.data.sites.filter(function (s) { return LAST.indexOf(s.n) < 0 && HIDE.indexOf(s.n) < 0; })
+    .concat(S.data.sites.filter(function (s) { return LAST.indexOf(s.n) >= 0; }).sort(function (a, b) { return LAST.indexOf(a.n) - LAST.indexOf(b.n); }));
+}
 function site(n) { return (S.data && S.data.sites.filter(function (x) { return x.n === n; })[0]) || { n: n }; }
 /* ボードに出す短い現場名。略称があれば略称、なければ長い名前だけ10文字で省略（ほかの現場と見分けられなくなるときは省略しない） */
 function cut(n) { var a = Array.from(n); return a.length > 11 ? a.slice(0, 10).join('') + '…' : n; }
@@ -468,7 +474,7 @@ function groups(d) {
   list(d).forEach(function (x) { if (!g[x.s]) { g[x.s] = []; ord.push(x.s); } g[x.s].push(x); });
   var ix = S.data.sites.map(function (s) { return s.n; }), ps = S.data.people.map(function (p) { return p.n; });
   var gray = function (n) { return siteCol(n) === COL[0] ? 1 : 0; };
-  ord.sort(function (a, b) { return gray(a) - gray(b) || g[b].length - g[a].length || ix.indexOf(a) - ix.indexOf(b); });
+  ord.sort(function (a, b) { return LAST.indexOf(a) - LAST.indexOf(b) || gray(a) - gray(b) || g[b].length - g[a].length || ix.indexOf(a) - ix.indexOf(b); });
   return ord.map(function (n) {
     var xs = g[n].slice().sort(function (a, b) { return ps.indexOf(a.p) - ps.indexOf(b.p); }), who = [], notes = [];
     xs.forEach(function (x) {
@@ -667,7 +673,8 @@ function drawForm() {
   var ed = !!F.id, tg = function (a, v) { var i = a.indexOf(v); if (ed) { a.length = 0; a.push(v); } else if (i < 0) a.push(v); else a.splice(i, 1); F.ask = null; F.err = ''; drawForm(); };
   var T = today(), ds = range(F.wk, 14), used = {};
   S.data.entries.forEach(function (x) { if (!used[x.s] || used[x.s] < x.at) used[x.s] = x.at; });
-  var sites = S.data.sites.filter(function (s) { return s.on || s.n === F.s; });
+  var sites = sitesList().filter(function (s) { return s.on || s.n === F.s; });
+  if (F.id && HIDE.indexOf(F.s) >= 0) sites = [site(F.s)].concat(sites); // 前に入れた予定を直すときだけ出す
   var gs = {}; S.data.people.forEach(function (p) { (gs[p.g] = gs[p.g] || []).push(p.n); });
   var nw = h('input', { type: 'text', maxlength: 40, value: F.nw, placeholder: '一覧にない現場名を入力', 'aria-label': '新しい現場名', on: { input: function () { F.nw = nw.value; if (F.nw.trim() && F.s) { F.s = ''; dlg.querySelectorAll('.pick').forEach(function (e) { e.classList.remove('pick'); }); } } } });
   var nt = h('input', { type: 'text', maxlength: 100, value: F.n, placeholder: '例：8:00 集合、高所作業車', 'aria-label': 'メモ', on: { input: function () { F.n = nt.value; } } });
@@ -884,7 +891,7 @@ function settings() {
     S.data && [h('h3', {}, '書き込む人の名前　', h('span', {}, S.me || '未選択')), h('div', { cls: 'chips' }, btn('名前を選び直す', function () { S.me = ''; needMe(function () {}); })),
       h('h3', {}, '現場名の表示（この機器だけ）'), h('div', { cls: 'chips' }, shBtn()),
       h('h3', {}, '現場の一覧'), h('p', { cls: 'help' }, '現場名を押すと、色・略称・元請けを変えられます。「終了」にすると入力画面に出なくなります。入力済みの予定は残ります。'),
-      S.data.sites.map(function (s) { return h('div', {}, h('div', { cls: 'srw' }, btn(s.n, function () { pal = pal === s.n ? '' : s.n; settings(); }, 'tag', { style: cst(COL[s.c]) + (s.on ? '' : ';opacity:.55'), 'aria-label': s.n + 'の色・略称・元請けを変える' }), siteAll(s.n).length > 0 && btn('予定を削除', function () { bulk({ s: s.n, w: 'next' }); }, 'danger', { 'aria-label': s.n + 'の予定をまとめて削除' }), btn(s.on ? '終了' : '再開', function () { act({ a: 'site', n: s.n, on: !s.on }); })),
+      sitesList().map(function (s) { return h('div', {}, h('div', { cls: 'srw' }, btn(s.n, function () { pal = pal === s.n ? '' : s.n; settings(); }, 'tag', { style: cst(COL[s.c]) + (s.on ? '' : ';opacity:.55'), 'aria-label': s.n + 'の色・略称・元請けを変える' }), siteAll(s.n).length > 0 && btn('予定を削除', function () { bulk({ s: s.n, w: 'next' }); }, 'danger', { 'aria-label': s.n + 'の予定をまとめて削除' }), btn(s.on ? '終了' : '再開', function () { act({ a: 'site', n: s.n, on: !s.on }); })),
         pal === s.n && S.data.ver > 1 && h('div', { style: 'padding-top:8px' }, btn('略称・元請けを直す', function () { siteForm(s.n, settings); })),
         pal === s.n && h('div', { cls: 'pal' }, COL.map(function (c, i) { return btn(i === s.c ? '✓' : '', function () { pal = ''; act({ a: 'site', n: s.n, c: i }); }, '', { style: 'background:' + c[0] + ';border-color:' + c[2] + ';color:' + c[1], 'aria-label': '色' + i }); }))); })],
     h('h3', {}, '接続設定（最初の1回だけ）'), u, h('div', { style: 'height:8px' }), k, er, h('div', { style: 'margin-top:10px' }, btn('保存して接続を確認', go)),
