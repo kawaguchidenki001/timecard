@@ -30,6 +30,7 @@ header{background:var(--frame);color:#fff;position:sticky;top:0;z-index:5;paddin
 .bar{display:flex;align-items:center;gap:10px;max-width:1500px;margin:auto}
 .bar h1{font-size:18px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bar button{background:transparent;color:#fff;border-color:#6F8794;min-height:40px;padding:0 12px;white-space:nowrap}
+.ver{font-size:.68em;font-weight:400;color:#CFDBE1;margin-left:.5em}
 .st{font-size:12px;color:#CFDBE1;white-space:nowrap}
 .note{background:#FFF1D6;color:#5B3A00;padding:10px 14px;font-size:14px;text-align:center}
 .note.bad{background:#FBE0DC;color:#7C1C14}
@@ -205,7 +206,8 @@ body.tv .dt{font-size:3.4vh}body.tv .dr .nm,body.tv .dr p,body.tv .dr span,body.
 body.tv{overflow:hidden;background:var(--frame)}
 .tvb{height:100dvh;display:flex;flex-direction:column;padding:1.1vh .7vw .9vh}
 .tvh{color:#fff;display:flex;align-items:baseline;gap:1.6vw;padding:0 .4vw .9vh}
-.tvh h1{font-size:3vh;margin:0;font-weight:700}
+.tvh>*{white-space:nowrap;flex:none}.tvh{gap:.9vw!important}.tvh button{padding:0 .7vw!important}
+.tvh h1{font-size:2.8vh;margin:0;font-weight:700}
 .tvh .d{font-size:4.4vh;font-weight:700;line-height:1.1}
 .tvh .t{font-size:4.4vh;font-variant-numeric:tabular-nums;line-height:1.1}
 .tvh .st{margin-left:auto;font-size:1.9vh;align-self:center}
@@ -251,7 +253,7 @@ body.tv .note{font-size:2vh;margin-bottom:.8vh;border-radius:.5vh}
 <dialog id="dlg"></dialog>
 <script>
 'use strict';
-var APP_VER = 10;
+var APP_VER = 11;
 /* ===== 小道具 ===== */
 var COL = [ // [地, 文字, 帯]
  ['#E3E6EA','#36424C','#7C8A95'],['#CFE3FB','#0B3D78','#2F78C8'],['#CDEBD3','#14532D','#2E9B55'],['#FDDDB8','#6E3403','#E08A25'],
@@ -587,7 +589,7 @@ function drawTV() {
   var body = function (cap, n) { n = n || S.n; return v === 'month' ? calendar(range(monday(today()), 35), '', cap, null) : v === 'list' ? listTV(range(today(), n)) : weekTable(range(today(), n), true); };
   var sw = function (k, t) { return btn(t, function () { S.tv = k; LS.set('tvv', k); draw(); }, v === k ? 'on' : '', { 'aria-pressed': String(v === k) }); };
   if (S.data) w.appendChild(body(99)); else w.appendChild(h('p', { cls: 'empty' }, S.st === 'load' ? '読み込み中です' : 'まだ表示できる予定がありません'));
-  a.appendChild(h('div', { cls: 'tvb' }, h('div', { cls: 'tvh' }, h('h1', {}, S.data ? S.data.name : '現場予定ボード'), h('span', { cls: 'd' }, mdw(today())), h('span', { cls: 't', id: 'clk' }, hm(Date.now())),
+  a.appendChild(h('div', { cls: 'tvb' }, h('div', { cls: 'tvh' }, h('h1', {}, S.data ? S.data.name : '現場予定ボード', h('small', { cls: 'ver' }, 'v' + APP_VER)), h('span', { cls: 'd' }, mdw(today())), h('span', { cls: 't', id: 'clk' }, hm(Date.now())),
     S.data && legend(v === 'month' ? range(monday(today()), 35) : range(today(), S.n)), h('span', { cls: 'st', id: 'st' }, stText()), h('div', { cls: 'seg' }, sw('week', '人別の表'), sw('list', '一覧'), sw('month', 'カレンダー')), v !== 'month' && btn(S.n === 7 ? '2週間にする' : '1週間にする', function () { S.n = S.n === 7 ? 14 : 7; LS.set('tvn', S.n); draw(); }), shBtn(), btn('全画面', function () { var d = document; if (d.fullscreenElement) d.exitFullscreen(); else if (d.documentElement.requestFullscreen) d.documentElement.requestFullscreen(); })),
     notice(), w));
   fit(w);
@@ -603,7 +605,7 @@ function fit(w) {
 }
 function drawMain() {
   var a = $('app'), sc = document.querySelector('.wrap'), sx = sc ? sc.scrollLeft : 0; a.textContent = '';
-  a.appendChild(h('header', {}, h('div', { cls: 'bar' }, h('h1', {}, S.data ? S.data.name : '現場予定ボード'), h('span', { cls: 'st', id: 'st' }, stText()), btn('設定', settings))));
+  a.appendChild(h('header', {}, h('div', { cls: 'bar' }, h('h1', {}, S.data ? S.data.name : '現場予定ボード', h('small', { cls: 'ver' }, 'v' + APP_VER)), h('span', { cls: 'st', id: 'st' }, stText()), btn('設定', settings))));
   add(a, notice());
   var m = h('main'); a.appendChild(m);
   if (!S.data) { m.appendChild(h('div', { cls: 'board empty' }, S.st === 'load' ? '読み込み中です' : 'まだ予定を読み込めていません')); return; }
