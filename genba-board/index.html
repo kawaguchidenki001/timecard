@@ -251,7 +251,7 @@ body.tv .note{font-size:2vh;margin-bottom:.8vh;border-radius:.5vh}
 <dialog id="dlg"></dialog>
 <script>
 'use strict';
-var APP_VER = 7;
+var APP_VER = 8;
 /* ===== 小道具 ===== */
 var COL = [ // [地, 文字, 帯]
  ['#E3E6EA','#36424C','#7C8A95'],['#CFE3FB','#0B3D78','#2F78C8'],['#CDEBD3','#14532D','#2E9B55'],['#FDDDB8','#6E3403','#E08A25'],
@@ -897,6 +897,7 @@ function settings() {
 var wl;
 function wake() { if (TV && navigator.wakeLock) navigator.wakeLock.request('screen').then(function (x) { wl = x; }, function () {}); }
 if (cfg) S.data = LS.get('data');
+if (S.data) S.data.rev = ''; // 開いたときは必ず読み直す（保存側が新しくなったことに気づけるように）
 draw(); sync(); loop(); wake();
 var last = today(), loaded = Date.now();
 setInterval(function () {
