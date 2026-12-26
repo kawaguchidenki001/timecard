@@ -177,6 +177,8 @@ input[type=text]{width:100%;min-height:46px;border:1px solid #93A4AE;border-radi
 .dr .nm{font-size:17px}.dr p{margin:4px 0 0;font-size:17px;overflow-wrap:anywhere}.dr small{display:block;margin-top:3px;color:var(--sub);font-size:12px}
 .dr button{grid-column:2;grid-row:1}.dr>div{grid-column:1;min-width:0}
 .dl{display:grid;gap:8px;padding-top:12px}
+.db .bulk{width:100%;margin-top:14px}
+.del{flex:1;min-height:50px;font-size:17px;font-weight:700;background:var(--sun);border-color:var(--sun);color:#fff}
 body.tv dialog{width:min(70vw,1200px);margin:auto;border-radius:1vh}
 body.tv .dh h2{font-size:3vh}body.tv .dh button{font-size:2.2vh;min-height:5vh}
 body.tv .dt{font-size:3.4vh}body.tv .dr .nm,body.tv .dr p,body.tv .dr span,body.tv .dl .tag{font-size:2.8vh}body.tv .dr small{font-size:1.8vh}
@@ -231,7 +233,7 @@ body.tv .note{font-size:2vh;margin-bottom:.8vh;border-radius:.5vh}
 <dialog id="dlg"></dialog>
 <script>
 'use strict';
-var APP_VER = 4;
+var APP_VER = 5;
 /* ===== 小道具 ===== */
 var COL = [ // [地, 文字, 帯]
  ['#E3E6EA','#36424C','#7C8A95'],['#CFE3FB','#0B3D78','#2F78C8'],['#CDEBD3','#14532D','#2E9B55'],['#FDDDB8','#6E3403','#E08A25'],
@@ -459,7 +461,8 @@ function detail(o) {
       !TV && btn('直す', function () { edit(x); }, '', { 'aria-label': x.p + 'の予定を直す' }));
   };
   open(mdw(d) + (d === today() ? ' 今日' : '') + 'の内容', [h('div', { cls: 'tag dt', style: cst(siteCol(s)) + ';margin-top:12px' }, h('span', { style: 'flex:1' }, s), g && h('span', {}, count(g) + '人')),
-    g ? g.xs.map(row) : h('p', { cls: 'empty' }, 'この予定は、変更または削除されました')],
+    g ? g.xs.map(row) : h('p', { cls: 'empty' }, 'この予定は、変更または削除されました'),
+    !TV && siteAll(s).length > 0 && btn('この現場の予定をまとめて削除', function () { bulk({ s: s, d: d, w: 'day' }); }, 'danger bulk')],
     !TV && btn('＋ この現場に人を追加', function () { form({ p: [], d: [d], s: s }); }, 'go'));
   watch({ d: d, s: s });
 }
@@ -602,10 +605,10 @@ function open(title, body, foot) {
 function form(o) { F = { p: o.p, d: o.d, t: '終日', s: o.s || '', n: '', nw: '', more: false, wk: monday(o.d[0]), err: '', ask: null }; needMe(drawForm); }
 function edit(x) { F = { id: x.id, old: x.at, by: x.by, at: x.at, p: [x.p], d: [x.d], t: x.t, s: x.s, n: x.n, nw: '', wk: monday(x.d), err: '', ask: null }; needMe(drawForm); }
 /* 初回だけ「だれが書いたか」を選ぶ */
-function needMe(next) {
+function needMe(next, keep) {
   if (S.me || !S.data) return next();
   open('あなたの名前を選んでください', [h('p', { cls: 'help' }, '変更履歴に残る名前です。このスマホ・PCで最初の1回だけ選びます。'),
-    h('div', { cls: 'chips', style: 'margin-top:12px' }, S.data.people.filter(function (p) { return p.g === '社員'; }).map(function (p) { return btn(p.n, function () { S.me = p.n; LS.set('me', p.n); if (F) next(); else dlg.close(); }); }))]);
+    h('div', { cls: 'chips', style: 'margin-top:12px' }, S.data.people.filter(function (p) { return p.g === '社員'; }).map(function (p) { return btn(p.n, function () { S.me = p.n; LS.set('me', p.n); if (F || keep) next(); else dlg.close(); }); }))]);
 }
 function drawForm() {
   var ed = !!F.id, tg = function (a, v) { var i = a.indexOf(v); if (ed) { a.length = 0; a.push(v); } else if (i < 0) a.push(v); else a.splice(i, 1); F.ask = null; F.err = ''; drawForm(); };
@@ -662,6 +665,70 @@ function remove() {
     toast('削除しました', x && ['元に戻す', function () { post({ a: 'save', by: S.me, add: [{ id: uid(), d: x.d, p: x.p, t: x.t, s: x.s, n: x.n }] }).then(function (r) { toast(r.ok ? '元に戻しました' : r.msg || '戻せませんでした'); }); }]);
   });
 }
+/* 現場ごとの一括削除。o = { s:現場, d:開いた日, w:範囲(day/next/all) } */
+function siteAll(s) { return S.data.entries.filter(function (x) { return x.s === s; }); }
+function bulkIn(o, w) {
+  return siteAll(o.s).filter(function (x) { return w === 'all' || (w === 'day' ? x.d === o.d : x.d >= today()); })
+    .sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+}
+function bulk(o) { F = null; needMe(function () { drawBulk(o); }, true); }
+function drawBulk(o, err) {
+  var xs = bulkIn(o, o.w), ds = {}, ps = {};
+  xs.forEach(function (x) { ds[x.d] = 1; ps[x.p] = 1; });
+  var days = Object.keys(ds).sort(), names = Object.keys(ps);
+  var opt = function (w, t) { return btn(t + '　' + bulkIn(o, w).length + '件', function () { o.w = w; drawBulk(o); }, o.w === w ? 'on' : '', { 'aria-pressed': String(o.w === w) }); };
+  open('予定をまとめて削除', [h('div', { cls: 'tag dt', style: cst(siteCol(o.s)) + ';margin-top:12px' }, h('span', {}, o.s)),
+    h('h3', {}, 'どの範囲を消しますか'),
+    h('div', { cls: 'chips' }, o.d && opt('day', mdw(o.d) + 'だけ'), opt('next', '今日から先すべて'), opt('all', '過去の分もすべて')),
+    h('h3', {}, '消える予定'),
+    xs.length ? [h('p', { style: 'margin:0 0 6px;font-weight:700' }, (days.length > 1 ? mdw(days[0]) + ' 〜 ' + mdw(days[days.length - 1]) + ' のうち' + days.length + '日間' : mdw(days[0])) + '、' + xs.length + '件'), h('div', {}, names.map(function (n) { return nm(n); }))]
+      : h('p', { cls: 'help' }, 'この範囲に予定はありません'),
+    h('p', { cls: 'help' }, 'ほかの現場の予定と、現場名そのものは消えません。' + (o.w === 'all' ? '60日より前の予定は、記録としてスプレッドシートに残ります。' : '')),
+    err && h('p', { cls: 'err', role: 'alert' }, err)],
+    xs.length > 0 && btn(xs.length + '件を削除する', function () { runBulk(o, xs); }, 'del', { id: 'sv' }));
+}
+/* 画面で確認した予定だけを消す。直前に読み直し、別の現場や日に移された予定・新しく入った予定には触らない */
+function runBulk(o, xs) {
+  if (saving) return;
+  var ids = {}, gone = o.gone = o.gone || [], key = function (x) { return x.id.indexOf('row|') === 0 ? ['row', x.d, x.p, x.t, x.n].join('|') : x.id + '|' + x.d; };
+  xs.forEach(function (x) { ids[key(x)] = 1; });
+  var left = function () { return siteAll(o.s).filter(function (x) { return ids[key(x)]; }); };
+  dlg.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+  var fin = function (msg) {
+    if (msg) return drawBulk(o, (gone.length ? gone.length + '件は削除しました。' : '') + msg);
+    dlg.close();
+    if (!gone.length) return toast('すでに変更または削除されていました');
+    toast(o.s + 'の予定を' + gone.length + '件削除しました', ['元に戻す', function () { undoBulk(gone); }], 30000);
+  };
+  var step = function (r) {
+    if (!r.ok) return fin(r.err === 'key' ? '合言葉が違います。招待リンクで設定し直してください' : r.msg || '削除できませんでした。もう一度押してください');
+    var all = left(), part = all.slice(0, 50); // 保存側の時間切れを防ぐため50件ずつ
+    if (!part.length) return fin();
+    var sv = $('sv'); if (sv) sv.textContent = '削除中… 残り' + all.length + '件';
+    post({ a: 'save', by: S.me, del: part.map(function (x) { return x.id; }) }).then(function (q) {
+      if (q.ok) {
+        var now = left();
+        part.forEach(function (x) { if (!now.some(function (y) { return key(y) === key(x); })) gone.push(x); });
+        if (now.length >= all.length) return fin('削除できない予定がありました。もう一度押してください');
+      }
+      step(q);
+    });
+  };
+  post({ a: 'sync', rev: '' }).then(step);
+}
+function undoBulk(xs) {
+  var on = S.data.people.map(function (p) { return p.n; });
+  var add = xs.filter(function (x) { return on.indexOf(x.p) >= 0; }).map(function (x) { return { id: uid(), d: x.d, p: x.p, t: x.t, s: x.s, n: x.n }; }), i = 0;
+  var step = function () {
+    if (i >= add.length) return toast(add.length + '件を元に戻しました' + (add.length < xs.length ? '（名簿にいない人の' + (xs.length - add.length) + '件は戻せません）' : ''));
+    toast('元に戻しています…', null, 60000);
+    post({ a: 'save', by: S.me, add: add.slice(i, i + 100) }).then(function (r) {
+      if (!r.ok) return toast((r.msg || '戻せませんでした') + '（残り' + (add.length - i) + '件）', ['もう一度', step], 60000);
+      i += 100; step();
+    });
+  };
+  step();
+}
 function post(p) { saving = true; return call(p).then(function (r) { saving = false; take(r); draw(); return r; }); }
 function send(p, done) {
   dlg.querySelectorAll('button').forEach(function (b) { b.disabled = true; }); var sv = $('sv'); if (sv) sv.textContent = '保存中…';
@@ -674,10 +741,10 @@ function send(p, done) {
   });
 }
 var tt;
-function toast(m, act) {
+function toast(m, act, ms) {
   var o = document.querySelector('.toast'); if (o) o.remove(); clearTimeout(tt);
   var t = h('div', { cls: 'toast', role: 'status' }, m, act && btn(act[0], function () { t.remove(); act[1](); }));
-  document.body.appendChild(t); tt = setTimeout(function () { t.remove(); }, act ? 8000 : 3000);
+  document.body.appendChild(t); tt = setTimeout(function () { t.remove(); }, ms || (act ? 8000 : 3000));
 }
 
 /* ===== 設定 ===== */
@@ -711,7 +778,7 @@ function settings() {
     h('h3', {}, 'モニター表示'), h('div', { cls: 'chips' }, btn('この画面をモニター表示にする', function () { location.href = location.pathname + '?view=tv' + (cfg ? '#s=' + enc(cfg) : ''); })),
     S.data && [h('h3', {}, '書き込む人の名前　', h('span', {}, S.me || '未選択')), h('div', { cls: 'chips' }, btn('名前を選び直す', function () { S.me = ''; needMe(function () {}); })),
       h('h3', {}, '現場の一覧'), h('p', { cls: 'help' }, '「終了」にすると入力画面に出なくなります。入力済みの予定は残ります。'),
-      S.data.sites.map(function (s) { return h('div', {}, h('div', { cls: 'srw' }, btn(s.n, function () { pal = pal === s.n ? '' : s.n; settings(); }, 'tag', { style: cst(COL[s.c]) + (s.on ? '' : ';opacity:.55'), 'aria-label': s.n + 'の色を変える' }), btn(s.on ? '終了' : '再開', function () { act({ a: 'site', n: s.n, on: !s.on }); })),
+      S.data.sites.map(function (s) { return h('div', {}, h('div', { cls: 'srw' }, btn(s.n, function () { pal = pal === s.n ? '' : s.n; settings(); }, 'tag', { style: cst(COL[s.c]) + (s.on ? '' : ';opacity:.55'), 'aria-label': s.n + 'の色を変える' }), siteAll(s.n).length > 0 && btn('予定を削除', function () { bulk({ s: s.n, w: 'next' }); }, 'danger', { 'aria-label': s.n + 'の予定をまとめて削除' }), btn(s.on ? '終了' : '再開', function () { act({ a: 'site', n: s.n, on: !s.on }); })),
         pal === s.n && h('div', { cls: 'pal' }, COL.map(function (c, i) { return btn(i === s.c ? '✓' : '', function () { pal = ''; act({ a: 'site', n: s.n, c: i }); }, '', { style: 'background:' + c[0] + ';border-color:' + c[2] + ';color:' + c[1], 'aria-label': '色' + i }); }))); })],
     h('h3', {}, '接続設定（最初の1回だけ）'), u, h('div', { style: 'height:8px' }), k, er, h('div', { style: 'margin-top:10px' }, btn('保存して接続を確認', go)),
     h('p', { cls: 'help' }, '社員の方は招待リンクを開くだけで設定されます。ここの入力は不要です。'),
