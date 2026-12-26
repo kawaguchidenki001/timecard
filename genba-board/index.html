@@ -61,7 +61,7 @@ main{max-width:1500px;margin:auto;padding:12px 12px 110px}
 .board{background:var(--board);border:1px solid #AEBBC2;border-radius:8px;overflow:hidden}
 .row{display:grid;grid-template-columns:84px 1fr 48px;border-top:1px solid var(--line);align-items:center}
 .row:first-child,.grp+.row{border-top:0}
-.row>b{padding:12px 4px 12px 12px;font-size:16px;overflow-wrap:anywhere}
+.row>b{padding:12px 4px 12px 8px;font-size:16px;overflow-wrap:anywhere}
 .row .tags{display:grid;gap:5px;padding:7px 0}
 .row .none{color:#6B7B85;font-size:14px;padding:6px 0}
 .plus{border:0;background:transparent;font-size:24px;color:var(--go);padding:0;height:100%;min-height:52px;border-radius:0}
@@ -117,6 +117,26 @@ thead th:first-child{left:0;z-index:3}
 @media(max-width:599px){.cc em{display:none}.cd>b small{display:none}}
 @media(min-width:600px){.cd{min-height:104px;padding:4px}.cc{font-size:12px;padding:2px 5px;text-overflow:ellipsis}.more{font-size:12px}}
 @media(min-width:1050px){.two{grid-template-columns:minmax(0,1fr) 330px;align-items:start}}
+
+/* 人の色分け */
+:root{--e0:#1F3A4D;--e0b:#DDE8EE;--e1:#B04A00;--e1b:#FFE7D1;--e2:#5F6C75;--e2b:#E9ECEE}
+.nm{display:inline-block;border-radius:4px;padding:0 .42em;color:#fff;font-weight:700;white-space:nowrap;line-height:1.5;margin:.12em .22em .12em 0}
+.nm.e0{background:var(--e0)}.nm.e1{background:var(--e1)}.nm.e2{background:var(--e2)}
+.row>b,tbody th.e0,tbody th.e1,tbody th.e2{border-left:7px solid}
+.row>b{align-self:stretch;display:flex;align-items:center}
+.row>b.e0,tbody th.e0{background:var(--e0b);border-left-color:var(--e0)}
+.row>b.e1,tbody th.e1{background:var(--e1b);border-left-color:var(--e1)}
+.row>b.e2,tbody th.e2{background:var(--e2b);border-left-color:var(--e2)}
+button.pe{border-left:7px solid var(--e0)}button.pe.e1{border-left-color:var(--e1)}button.pe.e2{border-left-color:var(--e2)}
+button.pe.on.e1{background:var(--e1)!important;border-color:var(--e1)!important}
+button.pe.on.e2{background:var(--e2)!important;border-color:var(--e2)!important}
+.leg{display:flex;gap:6px;font-size:13px;margin:0 2px 8px;align-items:center;flex-wrap:wrap}
+.tvh .leg{margin:0;font-size:2vh;align-self:center;flex-wrap:nowrap}
+.tvh .leg .nm{box-shadow:0 0 0 .15vh #fff;margin-right:.6vw}
+.gl{font-size:12px;color:var(--sub);width:100%}
+.cc .nm{padding:0 .3em;margin:.08em .15em .08em 0;line-height:1.35;border-radius:3px}
+@media(min-width:600px){.cc{white-space:normal;overflow-wrap:anywhere;word-break:auto-phrase}.cal.nw .cc{white-space:nowrap}}
+.tag em .nt{margin-left:.3em}
 
 /* 入力画面 */
 dialog{border:0;padding:0;width:min(640px,100%);max-width:100%;max-height:94dvh;margin:auto auto 0;border-radius:14px 14px 0 0;color:var(--ink);background:#fff}
@@ -200,7 +220,7 @@ body.tv .note{font-size:2vh;margin-bottom:.8vh;border-radius:.5vh}
 <dialog id="dlg"></dialog>
 <script>
 'use strict';
-var APP_VER = 2;
+var APP_VER = 3;
 /* ===== 小道具 ===== */
 var COL = [ // [地, 文字, 帯]
  ['#E3E6EA','#36424C','#7C8A95'],['#CFE3FB','#0B3D78','#2F78C8'],['#CDEBD3','#14532D','#2E9B55'],['#FDDDB8','#6E3403','#E08A25'],
@@ -331,7 +351,7 @@ function demo(p) {
       E.push(i % 7 === 2 ? e(i, D, '休み') : e(i, D, s1, i % 7 === 3 ? '高所作業車' : ''));
       if (i % 7 !== 4) E.push(e(i, F, i % 7 === 1 ? s3 : s2)); if (i % 7 > 1) E.push(e(i, Z, s1, '', i % 7 === 5 ? '夜間' : '終日'));
     }
-    DEMO = { ok: true, rev: '1', name: '現場予定ボード', people: [A, B, C, D, F].map(function (n) { return { n: n, g: '社員' }; }).concat([X, Y, Z].map(function (n) { return { n: n, g: '下請け' }; })),
+    DEMO = { ok: true, rev: '1', name: '現場予定ボード', people: [A, B, C, D, F].map(function (n) { return { n: n, g: '社員' }; }).concat([X, Y, Z].map(function (n) { return { n: n, g: '協力業者' }; })),
       sites: [['事務所', 1], ['現場調査', 7], ['休み', 0], [s1, 2], [s2, 3], [s3, 4]].map(function (a) { return { n: a[0], c: a[1], on: true }; }), entries: E };
   }
   var ns = function (n) { if (!DEMO.sites.some(function (s) { return s.n === n; })) DEMO.sites.push({ n: n, c: DEMO.sites.length % 10 + 1, on: true }); };
@@ -383,7 +403,7 @@ function weekTable(ds, tv) {
   var T = today(), b = h('tbody');
   folks(ds).forEach(function (g, gi) {
     g.ps.forEach(function (p, i) {
-      b.appendChild(h('tr', { cls: gi && !i ? 'g2' : null }, h('th', {}, p.n), ds.map(function (d) {
+      b.appendChild(h('tr', { cls: gi && !i ? 'g2' : null }, h('th', { cls: grp(p.n) }, p.n), ds.map(function (d) {
         return h('td', { cls: d === T ? 'now' : null, on: tv ? {} : { click: function () { form({ p: [p.n], d: [d] }); } } }, list(d, p.n).map(function (x) { return tag(x, tv ? null : edit); }));
       })));
     });
@@ -393,6 +413,12 @@ function weekTable(ds, tv) {
     h('thead', {}, h('tr', {}, h('th', {}), ds.map(function (d) { return h('th', { cls: (d === T ? 'now ' : '') + dcls(d), title: holiday(d) || null }, (tv && d === T ? '今日 ' : '') + mdw(d)); }))), b);
 }
 /* 1日分を現場ごとにまとめる（同じ現場の人を1枚の札にする） */
+function grp(n) { var p = S.data.people.filter(function (x) { return x.n === n; })[0]; return !p ? 'e2' : p.g === '社員' ? 'e0' : 'e1'; }
+function nm(n, t) { return h('span', { cls: 'nm ' + grp(n) }, n + (t && t !== '終日' ? '（' + t + '）' : '')); }
+function legend(ds) {
+  var seen = {}; folks(ds || []).forEach(function (g) { g.ps.forEach(function (p) { var k = grp(p.n); (seen[k] = seen[k] || []).indexOf(g.g) < 0 && seen[k].push(g.g); }); });
+  return h('div', { cls: 'leg' }, ['e0', 'e1', 'e2'].filter(function (k) { return seen[k]; }).map(function (k) { return h('span', { cls: 'nm ' + k }, seen[k].join('・')); }));
+}
 function groups(d) {
   var g = {}, ord = [];
   list(d).forEach(function (x) { if (!g[x.s]) { g[x.s] = []; ord.push(x.s); } g[x.s].push(x); });
@@ -402,21 +428,21 @@ function groups(d) {
   return ord.map(function (n) {
     var xs = g[n].slice().sort(function (a, b) { return ps.indexOf(a.p) - ps.indexOf(b.p); }), who = [], notes = [];
     xs.forEach(function (x) {
-      var w = x.p + (x.t !== '終日' ? '（' + x.t + '）' : ''); if (who.indexOf(w) < 0) who.push(w);
+      if (!who.some(function (w) { return w.p === x.p && w.t === x.t; })) who.push({ p: x.p, t: x.t });
       if (x.n) { var o = notes.filter(function (y) { return y.n === x.n; })[0]; if (!o) notes.push(o = { n: x.n, p: [] }); if (o.p.indexOf(x.p) < 0) o.p.push(x.p); }
     });
-    return { s: n, xs: xs, who: who.join('・'), note: notes.map(function (o) { return o.n + (o.p.length < who.length ? '（' + o.p.join('・') + '）' : ''); }).join('　') };
+    return { s: n, xs: xs, who: who, note: notes.map(function (o) { return o.n + (o.p.length < who.length ? '（' + o.p.join('・') + '）' : ''); }).join('　') };
   });
 }
 function gtag(g, fn) {
   return h(fn ? 'button' : 'div', { type: fn ? 'button' : null, cls: 'tag', style: cst(siteCol(g.s)), on: fn ? { click: function () { fn(g); } } : {} },
-    h('span', {}, g.s, h('em', {}, g.who + (g.note ? '　' + g.note : ''))));
+    h('span', {}, g.s, h('em', {}, g.who.map(function (w) { return nm(w.p, w.t); }), g.note && h('span', { cls: 'nt' }, g.note))));
 }
 /* 何人かがまとまった札を押したときは、だれの予定を直すか選ぶ */
 function pick(g) {
   if (g.xs.length === 1) return edit(g.xs[0]);
   open(mdw(g.xs[0].d) + '　' + g.s, [h('p', { cls: 'help' }, '直したい人を選んでください。'),
-    h('div', { cls: 'chips', style: 'margin-top:12px' }, g.xs.map(function (x) { return btn(x.p + (x.t !== '終日' ? '（' + x.t + '）' : '') + (x.n ? ' ' + x.n : ''), function () { edit(x); }); }))]);
+    h('div', { cls: 'chips', style: 'margin-top:12px' }, g.xs.map(function (x) { return btn(x.p + (x.t !== '終日' ? '（' + x.t + '）' : '') + (x.n ? ' ' + x.n : ''), function () { edit(x); }, 'pe ' + grp(x.p)); }))]);
 }
 /* 左に日付・曜日、右に内容 */
 function listRows(ds) {
@@ -438,11 +464,11 @@ function listTV(ds) {
 /* カレンダー。cap＝1日に出す札の枚数（はみ出す分は「ほか○件」） */
 function calendar(ds, mo, cap, fn) {
   var T = today();
-  return h('div', { cls: 'cal' }, [1, 2, 3, 4, 5, 6, 0].map(function (w) { return h('div', { cls: 'h' + (w === 0 ? ' sun' : w === 6 ? ' sat' : '') }, WD[w]); }), ds.map(function (d, i) {
+  return h('div', { cls: 'cal' + (!fn && cap < 99 ? ' nw' : '') }, [1, 2, 3, 4, 5, 6, 0].map(function (w) { return h('div', { cls: 'h' + (w === 0 ? ' sun' : w === 6 ? ' sat' : '') }, WD[w]); }), ds.map(function (d, i) {
     var gs = groups(d), n = gs.length > cap ? cap - 1 : gs.length;
     return h(fn ? 'button' : 'div', { type: fn ? 'button' : null, cls: 'cd' + (mo && d.slice(0, 7) !== mo.slice(0, 7) ? ' out' : '') + (d === T ? ' now' : '') + (fn && d === S.day ? ' sel' : ''), 'aria-label': fn ? mdw(d) + ' ' + gs.length + '件' : null, on: fn ? { click: function () { fn(d); } } : {} },
       h('b', { cls: dcls(d) }, h('span', {}, i === 0 || dt(d).getDate() === 1 ? md(d) : dt(d).getDate()), holiday(d) && h('small', {}, holiday(d))),
-      gs.slice(0, n).map(function (g) { return h('span', { cls: 'cc', style: cst(siteCol(g.s)) }, g.s, h('em', {}, g.who)); }),
+      gs.slice(0, n).map(function (g) { return h('span', { cls: 'cc', style: cst(siteCol(g.s)) }, g.s, h('em', {}, g.who.map(function (w) { return nm(w.p, w.t); }))); }),
       gs.length > n && h('span', { cls: 'more' }, 'ほか' + (gs.length - n) + '件'));
   }));
 }
@@ -460,11 +486,11 @@ function drawTV() {
   var sw = function (k, t) { return btn(t, function () { S.tv = k; LS.set('tvv', k); draw(); }, v === k ? 'on' : '', { 'aria-pressed': String(v === k) }); };
   if (S.data) w.appendChild(body(99)); else w.appendChild(h('p', { cls: 'empty' }, S.st === 'load' ? '読み込み中です' : 'まだ表示できる予定がありません'));
   a.appendChild(h('div', { cls: 'tvb' }, h('div', { cls: 'tvh' }, h('h1', {}, S.data ? S.data.name : '現場予定ボード'), h('span', { cls: 'd' }, mdw(today())), h('span', { cls: 't', id: 'clk' }, hm(Date.now())),
-    h('span', { cls: 'st', id: 'st' }, stText()), h('div', { cls: 'seg' }, sw('week', '人別の表'), sw('list', '一覧'), sw('month', 'カレンダー')), v !== 'month' && btn(S.n === 7 ? '2週間にする' : '1週間にする', function () { S.n = S.n === 7 ? 14 : 7; LS.set('tvn', S.n); draw(); }), btn('全画面', function () { var d = document; if (d.fullscreenElement) d.exitFullscreen(); else if (d.documentElement.requestFullscreen) d.documentElement.requestFullscreen(); })),
+    S.data && legend(v === 'month' ? range(monday(today()), 35) : range(today(), S.n)), h('span', { cls: 'st', id: 'st' }, stText()), h('div', { cls: 'seg' }, sw('week', '人別の表'), sw('list', '一覧'), sw('month', 'カレンダー')), v !== 'month' && btn(S.n === 7 ? '2週間にする' : '1週間にする', function () { S.n = S.n === 7 ? 14 : 7; LS.set('tvn', S.n); draw(); }), btn('全画面', function () { var d = document; if (d.fullscreenElement) d.exitFullscreen(); else if (d.documentElement.requestFullscreen) d.documentElement.requestFullscreen(); })),
     notice(), w));
   fit(w);
   // それでも入りきらないときは、途中で切れて見えなくならないよう、1日の枚数か日数を減らす
-  if (S.data) for (var cap = 6, n = S.n - 1; cap > 1 && n > 1 && w.firstChild.offsetHeight > w.clientHeight + 1; v === 'month' ? cap-- : n--) { w.textContent = ''; w.appendChild(body(cap, n)); fit(w); }
+  if (S.data) for (var cap = 8, n = S.n - 1; cap > 1 && n > 1 && w.firstChild.offsetHeight > w.clientHeight + 1; v === 'month' ? cap-- : n--) { w.textContent = ''; w.appendChild(body(cap, n)); fit(w); }
 }
 /* 予定が多い日は文字を少しずつ小さくして1画面に収める */
 function fit(w) {
@@ -492,6 +518,7 @@ function drawMain() {
     V === 'list' && h('span', { cls: 'ttl' }, md(S.wk) + ' 〜 ' + md(plus(S.wk, 27))),
     V === 'day' && h('div', { cls: 'seg' }, btn('人別', set('by', 'person'), S.by === 'person' ? 'on' : ''), btn('現場別', set('by', 'site'), S.by === 'site' ? 'on' : '')),
     h('div', { cls: 'nav' }, btn('‹', step(-7), '', { 'aria-label': V === 'month' ? '前の月' : '前の週' }), btn('今日', function () { S.day = S.wk = today(); S.mo = S.day.slice(0, 7) + '-01'; draw(); }), btn('›', step(7), '', { 'aria-label': V === 'month' ? '次の月' : '次の週' }))));
+  m.appendChild(legend(V === 'week' ? range(monday(S.wk), 7) : V === 'list' ? range(S.wk, 28) : V === 'month' ? monthDays(S.mo) : [S.day]));
   if (V === 'list') m.appendChild(listRows(range(S.wk, 28)));
   else if (V === 'month') m.appendChild(h('div', { cls: 'two' }, calendar(monthDays(S.mo), S.mo, innerWidth < 600 ? 4 : 5, function (d) { S.day = S.wk = d; draw(); }),
     h('div', {}, h('h2', { style: 'font-size:17px;margin:4px 2px 8px', cls: dcls(S.day) }, mdw(S.day) + (S.day === today() ? ' 今日' : '') + (holiday(S.day) ? ' ' + holiday(S.day) : '')), bySite())));
@@ -512,7 +539,7 @@ function byPerson() {
     if (gs.length > 1) b.appendChild(h('div', { cls: 'grp' }, g.g));
     g.ps.forEach(function (p) {
       var l = list(S.day, p.n);
-      b.appendChild(h('div', { cls: 'row' }, h('b', {}, p.n), h('div', { cls: 'tags' }, l.length ? l.map(function (x) { return tag(x, edit); }) : h('span', { cls: 'none' }, '予定なし')),
+      b.appendChild(h('div', { cls: 'row' }, h('b', { cls: grp(p.n) }, p.n), h('div', { cls: 'tags' }, l.length ? l.map(function (x) { return tag(x, edit); }) : h('span', { cls: 'none' }, '予定なし')),
         btn('＋', function () { form({ p: [p.n], d: [S.day] }); }, 'plus', { 'aria-label': p.n + 'の予定を入れる' })));
     });
   });
@@ -523,7 +550,7 @@ function bySite() {
   gs.forEach(function (g) {
     var n = {}; g.xs.forEach(function (x) { n[x.p] = 1; });
     b.appendChild(h('div', { cls: 'srow' }, h('div', { cls: 'tag', style: cst(siteCol(g.s)) }, h('span', { style: 'flex:1' }, g.s), h('span', {}, Object.keys(n).length + '人')),
-      h('div', { cls: 'who' }, g.xs.map(function (x) { return btn(x.p + (x.t !== '終日' ? '（' + x.t + '）' : '') + (x.n ? ' ' + x.n : ''), function () { edit(x); }); }))));
+      h('div', { cls: 'who' }, g.xs.map(function (x) { return btn(x.p + (x.t !== '終日' ? '（' + x.t + '）' : '') + (x.n ? ' ' + x.n : ''), function () { edit(x); }, 'pe ' + grp(x.p)); }))));
   });
   if (!gs.length) b.appendChild(h('div', { cls: 'empty' }, 'この日の予定はまだありません'));
   return b;
@@ -561,7 +588,7 @@ function drawForm() {
   open(ed ? '予定を変更' : '予定を入れる', [
     ed && h('p', { cls: 'help' }, '最後に書いた人：' + (F.by || '（シートに直接入力）') + (/^\d{4}-/.test(F.at) ? '　' + md(F.at.slice(0, 10)) + ' ' + F.at.slice(11, 16) : '')),
     h('h3', {}, 'だれ' + (ed ? '' : '（何人でも）')),
-    Object.keys(gs).map(function (g, i) { return h('div', { cls: 'chips', style: i ? 'margin-top:7px;padding-top:7px;border-top:1px solid var(--soft)' : null }, gs[g].map(function (n) { return btn(n, function () { tg(F.p, n); }, F.p.indexOf(n) >= 0 ? 'on' : '', { 'aria-pressed': String(F.p.indexOf(n) >= 0) }); })); }),
+    Object.keys(gs).map(function (g, i) { return h('div', { cls: 'chips', style: i ? 'margin-top:9px;padding-top:7px;border-top:1px solid var(--soft)' : null }, h('span', { cls: 'gl' }, g), gs[g].map(function (n) { return btn(n, function () { tg(F.p, n); }, 'pe ' + grp(n) + (F.p.indexOf(n) >= 0 ? ' on' : ''), { 'aria-pressed': String(F.p.indexOf(n) >= 0) }); })); }),
     h('h3', {}, 'いつ' + (ed ? '' : '（何日でも）') + '　', h('span', {}, sum)),
     h('div', { cls: 'dnav' }, btn('‹ 前', function () { F.wk = plus(F.wk, -7); drawForm(); }), h('span', {}, md(ds[0]) + ' 〜 ' + md(ds[13])), btn('次 ›', function () { F.wk = plus(F.wk, 7); drawForm(); })),
     h('div', { cls: 'dates' }, ds.map(function (d) { return btn([WD[dt(d).getDay()], h('b', {}, dt(d).getDate())], function () { tg(F.d, d); }, (F.d.indexOf(d) >= 0 ? 'on ' : '') + (d === T ? 'td ' : '') + dcls(d), { 'aria-label': mdw(d), 'aria-pressed': String(F.d.indexOf(d) >= 0) }); })),
