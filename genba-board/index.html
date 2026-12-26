@@ -253,7 +253,9 @@ body.tv .note{font-size:2vh;margin-bottom:.8vh;border-radius:.5vh}
 <dialog id="dlg"></dialog>
 <script>
 'use strict';
-var APP_VER = 11;
+var APP_VER = 12;
+/* 保存先。公開されるのはアドレスだけで、中身を見るにはパスワード（スプレッドシートの「設定」シートの合言葉）が要る。パスワードはここに書かない */
+var HOME = 'https://script.google.com/macros/s/AKfycbzdX-y4rAYNpXDNBX5hGXtjuwCClgsTNi9ylQzQQgBwq_VGj5NIYmGyFbc-O_zVuWWe/exec';
 /* ===== 小道具 ===== */
 var COL = [ // [地, 文字, 帯]
  ['#E3E6EA','#36424C','#7C8A95'],['#CFE3FB','#0B3D78','#2F78C8'],['#CDEBD3','#14532D','#2E9B55'],['#FDDDB8','#6E3403','#E08A25'],
@@ -319,7 +321,8 @@ var LS = { get: function (k) { try { return JSON.parse(localStorage.getItem('gb.
            set: function (k, v) { try { localStorage.setItem('gb.' + k, JSON.stringify(v)); } catch (e) {} } };
 function enc(o) { return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 function dec(s) { try { return JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))))); } catch (e) { return null; } }
-function fromLink(s) { var m = String(s).match(/#s=([\w-]+)/), o = m && dec(m[1]); return o && o.u && o.k ? { u: o.u, k: o.k } : null; }
+function fromLink(s) { var m = String(s).match(/#s=([\w-]+)/), o = m && dec(m[1]); return o && o.k ? { u: o.u || HOME, k: o.k } : null; }
+function hash(c) { return '#s=' + enc(c.u === HOME ? { k: c.k } : c); }
 var GAS = /^https:\/\/script\.google\.com\/(a\/macros\/[^\/]+|macros)\/s\/[\w-]+\/exec$/;
 function okUrl(u) { return GAS.test(u) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(u) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname); }
 
@@ -339,11 +342,12 @@ if (qs.get('days') === '7') S.n = 7;
 if (/^(week|list|month)$/.test(qs.get('mode') || '')) S.tv = qs.get('mode');
 
 /* ===== 通信 ===== */
-function call(p) {
-  if (!cfg) return demo(p);
-  p.k = cfg.k;
+function call(p, c) {
+  c = c || cfg;
+  if (!c) return demo(p);
+  p.k = c.k;
   var ac = new AbortController(), to = setTimeout(function () { ac.abort(); }, 30000);
-  return fetch(cfg.u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(p), credentials: 'omit', signal: ac.signal })
+  return fetch(c.u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(p), credentials: 'omit', signal: ac.signal })
     .then(function (r) { return r.text(); })
     .then(function (t) { try { return JSON.parse(t); } catch (e) { return { ok: false, err: 'html', msg: '保存側につながりましたが、返事が正しくありません。デプロイの「アクセスできるユーザー」が「全員」になっているか確認してください' }; } },
           function () { return { ok: false, err: 'net', msg: '通信できません。電波の良い所でもう一度押してください' }; })
@@ -445,8 +449,8 @@ function stText() {
 }
 function status() { var e = $('st'); if (e) e.textContent = stText(); }
 function notice() {
-  if (!cfg) return h('div', { cls: 'note' }, 'お試し表示です。入力しても保存されません。', !TV && btn('接続設定', settings));
-  if (S.st === 'key') return h('div', { cls: 'note bad' }, '合言葉が違います。新しい招待リンクで設定し直してください。', !TV && btn('接続設定', settings));
+  if (!cfg) return h('div', { cls: 'note' }, 'お試し表示です。入力しても保存されません。', btn('パスワードを入れる', login));
+  if (S.st === 'key') return h('div', { cls: 'note bad' }, 'パスワードが変わりました。新しいパスワードを入れてください。', btn('パスワードを入れる', login));
   if (S.st === 'net') return h('div', { cls: 'note bad' }, '通信できません。' + (S.okAt ? hm(S.okAt) + ' 時点' : '前回') + 'の内容を表示しています。');
   if (S.st === 'err' || S.st === 'html') return h('div', { cls: 'note bad' }, S.msg || '保存側でエラーが出ています。');
   return null;
@@ -526,7 +530,7 @@ function siteForm(n, back) {
     var q = { a: 'site', n: v, ab: k.value.trim(), pc: m.value.trim() }; if (isNew) q.on = true;
     post(q).then(function (r) {
       if (r.ok) { if (more) siteForm('', back); else back(); return toast(isNew ? '「' + v + '」を登録しました' : '保存しました'); }
-      dis(false); er.textContent = r.err === 'key' ? '合言葉が違います。招待リンクで設定し直してください' : r.msg || '保存できませんでした。もう一度押してください';
+      dis(false); er.textContent = r.err === 'key' ? 'パスワードが違います。「設定」から入れ直してください' : r.msg || '保存できませんでした。もう一度押してください';
     });
   };
   open(isNew ? '現場を登録' : '現場の情報', [isNew ? [h('h3', {}, '現場名（正式な名前）'), nn] : h('div', { cls: 'tag dt', style: cst(siteCol(n)) + ';margin-top:12px' }, h('span', {}, n)),
@@ -773,7 +777,7 @@ function runBulk(o, xs) {
     toast(o.s + 'の予定を' + gone.length + '件削除しました', ['元に戻す', function () { undoBulk(gone); }], 30000);
   };
   var step = function (r) {
-    if (!r.ok) return fin(r.err === 'key' ? '合言葉が違います。招待リンクで設定し直してください' : r.msg || '削除できませんでした。もう一度押してください');
+    if (!r.ok) return fin(r.err === 'key' ? 'パスワードが違います。「設定」から入れ直してください' : r.msg || '削除できませんでした。もう一度押してください');
     var all = left(), part = all.slice(0, 50); // 保存側の時間切れを防ぐため50件ずつ
     if (!part.length) return fin();
     var sv = $('sv'); if (sv) sv.textContent = '削除中… 残り' + all.length + '件';
@@ -848,7 +852,7 @@ function saveOff() {
   dlg.querySelectorAll('button').forEach(function (b) { b.disabled = true; }); $('sv').textContent = '保存中…';
   post({ a: 'off', by: S.me, add: o.add, del: o.del }).then(function (r) {
     if (r.ok) { dlg.close(); return toast('会社の休みを保存しました'); }
-    OF.err = r.err === 'key' ? '合言葉が違います。招待リンクで設定し直してください' : r.msg || '保存できませんでした。もう一度押してください'; drawOff();
+    OF.err = r.err === 'key' ? 'パスワードが違います。「設定」から入れ直してください' : r.msg || '保存できませんでした。もう一度押してください'; drawOff();
   });
 }
 function post(p) { saving = true; return call(p).then(function (r) { saving = false; take(r); draw(); return r; }); }
@@ -857,7 +861,7 @@ function send(p, done) {
   post(p).then(function (r) {
     if (r.ok) { dlg.close(); return done(); }
     if (!F) return;
-    F.ask = null; F.err = r.err === 'key' ? '合言葉が違います。招待リンクで設定し直してください' : r.msg || '保存できませんでした。もう一度押してください';
+    F.ask = null; F.err = r.err === 'key' ? 'パスワードが違います。「設定」から入れ直してください' : r.msg || '保存できませんでした。もう一度押してください';
     if (r.err === 'conflict') { var c = S.data.entries.filter(function (e) { return e.id === F.id; })[0]; if (!c) { dlg.close(); return toast(r.msg); } var m = r.msg; edit(c); F.err = m; }
     drawForm();
   });
@@ -870,34 +874,48 @@ function toast(m, act, ms) {
 }
 
 /* ===== 設定 ===== */
-function link(tv) { return location.origin + location.pathname + (tv ? '?view=tv' : '?openExternalBrowser=1') + '#s=' + enc(cfg); }
+function link(tv) { return location.origin + location.pathname + (tv ? '?view=tv' : '?openExternalBrowser=1') + hash(cfg); }
 function copy(s, m) {
   var ok = function () { toast(m); }, ng = function () { window.prompt('このリンクをコピーしてください', s); };
   dlg.close(); if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s).then(ok, ng); else ng();
 }
+/* はじめて使う機器の接続。パスワードだけでつながる */
+function login() {
+  F = null;
+  var attr = { autocapitalize: 'off', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false' };
+  var k = h('input', Object.assign({ type: 'text', maxlength: 100, 'aria-label': 'パスワード', placeholder: 'パスワード', enterkeyhint: 'go', on: { keydown: function (e) { if (e.key === 'Enter' && !e.isComposing) go(); } } }, attr));
+  var u = h('input', Object.assign({ type: 'text', value: cfg && cfg.u !== HOME ? cfg.u : '', 'aria-label': '保存先のアドレス', placeholder: 'https://script.google.com/macros/s/…/exec' }, attr));
+  var er = h('p', { cls: 'err', role: 'alert' }), busy = false;
+  var go = function () {
+    if (busy) return;
+    var c = fromLink(k.value) || { u: u.value.trim() || HOME, k: k.value.normalize('NFKC').trim() };
+    if (!c.k) { er.textContent = 'パスワードを入れてください'; return; }
+    if (!okUrl(c.u)) { er.textContent = '保存先のアドレスが正しくありません。ふだんは空のままで使えます'; return; }
+    busy = true; er.textContent = '確認中です…';
+    call({ a: 'sync', rev: '' }, c).then(function (r) {
+      busy = false;
+      if (!r.ok) { er.textContent = r.err === 'key' ? 'パスワードが違います。大文字と小文字、数字の打ち間違いがないか確かめてください' : r.msg || 'つながりませんでした'; return; }
+      cfg = c; LS.set('cfg', c); S.me = ''; LS.set('me', ''); take(r);
+      if (isIOS && !TV) try { history.replaceState(null, '', location.pathname + hash(c)); } catch (e) {} // ホーム画面に置いても引き継がれるように
+      draw(); dlg.close(); toast('つながりました'); loop();
+    });
+  };
+  open('パスワードを入れてください', [h('p', { cls: 'help' }, 'この機器で最初の1回だけ入れます。次からはそのまま開けます。'), h('div', { style: 'margin-top:10px' }, k), er,
+    h('p', { cls: 'help' }, 'パスワードは、スプレッドシートの「設定」シートにある「合言葉」です。分からないときは会社に聞いてください。'),
+    h('details', { style: 'margin-top:14px' }, h('summary', { cls: 'help' }, '保存先を変えるとき（ふだんは不要）'), h('div', { style: 'margin-top:8px' }, u))],
+    btn('つなぐ', go, 'go'));
+  k.focus();
+}
 var pal = '';
 function settings() {
   F = null;
-  var u = h('input', { type: 'text', value: cfg ? cfg.u : '', placeholder: 'https://script.google.com/macros/s/…/exec', 'aria-label': 'ウェブアプリのURLか招待リンク', autocapitalize: 'off', spellcheck: 'false' });
-  var k = h('input', { type: 'text', value: cfg ? cfg.k : '', placeholder: '設定シートにある合言葉', 'aria-label': '合言葉', autocapitalize: 'off', spellcheck: 'false' });
-  var er = h('p', { cls: 'err', role: 'alert' });
-  var go = function () {
-    var c = fromLink(u.value) || { u: u.value.trim(), k: k.value.trim() };
-    if (!okUrl(c.u)) { er.textContent = 'URLは「https://script.google.com/macros/s/」で始まり「/exec」で終わるものを貼り付けてください'; return; }
-    if (!c.k) { er.textContent = '合言葉を入力してください'; return; }
-    er.textContent = '確認中です…'; var old = cfg; cfg = c;
-    call({ a: 'sync', rev: '' }).then(function (r) {
-      if (!r.ok) { cfg = old; er.textContent = r.err === 'key' ? '合言葉が違います' : r.msg || 'つながりませんでした'; return; }
-      LS.set('cfg', c); S.me = ''; LS.set('me', ''); take(r); draw(); dlg.close(); toast('つながりました'); loop();
-    });
-  };
   var act = function (p) { dlg.querySelectorAll('button').forEach(function (b) { b.disabled = true; }); post(p).then(function (r) { settings(); if (!r.ok) toast(r.msg || '変更できませんでした'); }); };
   open('設定', [
     cfg && [h('h3', {}, '社員のスマホに配る'), h('div', { cls: 'chips' },
         navigator.share && btn('LINEなどで送る', function () { navigator.share({ title: '現場予定ボード', text: '現場予定ボードの招待リンクです。', url: link() }).catch(function () {}); }, 'go'),
         btn('招待リンクをコピー', function () { copy(link(), '招待リンクをコピーしました'); }), btn('モニター用リンクをコピー', function () { copy(link(true), 'モニター用リンクをコピーしました'); })),
       h('p', { cls: 'help' }, 'リンクを知っている人は予定を見て書き込めます。社員以外には送らないでください。')],
-    h('h3', {}, 'モニター表示'), h('div', { cls: 'chips' }, btn('この画面をモニター表示にする', function () { location.href = location.pathname + '?view=tv' + (cfg ? '#s=' + enc(cfg) : ''); })),
+    h('h3', {}, 'モニター表示'), h('div', { cls: 'chips' }, btn('この画面をモニター表示にする', function () { location.href = location.pathname + '?view=tv' + (cfg ? hash(cfg) : ''); })),
     S.data && S.data.ver > 2 && [h('h3', {}, '会社の休み'), h('div', { cls: 'chips' }, btn('会社の休みを登録・取り消し', offForm))],
     S.data && [h('h3', {}, '書き込む人の名前　', h('span', {}, S.me || '未選択')), h('div', { cls: 'chips' }, btn('名前を選び直す', function () { S.me = ''; needMe(function () {}); })),
       h('h3', {}, '現場名の表示（この機器だけ）'), h('div', { cls: 'chips' }, shBtn()),
@@ -905,8 +923,7 @@ function settings() {
       sitesList().map(function (s) { return h('div', {}, h('div', { cls: 'srw' }, btn(s.n, function () { pal = pal === s.n ? '' : s.n; settings(); }, 'tag', { style: cst(COL[s.c]) + (s.on ? '' : ';opacity:.55'), 'aria-label': s.n + 'の色・略称・元請けを変える' }), siteAll(s.n).length > 0 && btn('予定を削除', function () { bulk({ s: s.n, w: 'next' }); }, 'danger', { 'aria-label': s.n + 'の予定をまとめて削除' }), btn(s.on ? '終了' : '再開', function () { act({ a: 'site', n: s.n, on: !s.on }); })),
         pal === s.n && S.data.ver > 1 && h('div', { style: 'padding-top:8px' }, btn('略称・元請けを直す', function () { siteForm(s.n, settings); })),
         pal === s.n && h('div', { cls: 'pal' }, COL.map(function (c, i) { return btn(i === s.c ? '✓' : '', function () { pal = ''; act({ a: 'site', n: s.n, c: i }); }, '', { style: 'background:' + c[0] + ';border-color:' + c[2] + ';color:' + c[1], 'aria-label': '色' + i }); }))); })],
-    h('h3', {}, '接続設定（最初の1回だけ）'), u, h('div', { style: 'height:8px' }), k, er, h('div', { style: 'margin-top:10px' }, btn('保存して接続を確認', go)),
-    h('p', { cls: 'help' }, '社員の方は招待リンクを開くだけで設定されます。ここの入力は不要です。'),
+    h('h3', {}, 'この機器の接続　', h('span', {}, cfg ? '設定済み' : 'まだです')), h('div', { cls: 'chips' }, btn(cfg ? 'パスワードを入れ直す' : 'パスワードを入れる', login)),
     h('p', { cls: 'help' }, '現場予定ボード v' + APP_VER)
   ]);
 }
@@ -917,6 +934,7 @@ function wake() { if (TV && navigator.wakeLock) navigator.wakeLock.request('scre
 if (cfg) S.data = LS.get('data');
 if (S.data) S.data.rev = ''; // 開いたときは必ず読み直す（保存側が新しくなったことに気づけるように）
 draw(); sync(); loop(); wake();
+if (!cfg) login();
 var last = today(), loaded = Date.now();
 setInterval(function () {
   var t = today(), c = $('clk'); if (c) c.textContent = hm(Date.now());
