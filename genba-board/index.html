@@ -251,7 +251,7 @@ body.tv .note{font-size:2vh;margin-bottom:.8vh;border-radius:.5vh}
 <dialog id="dlg"></dialog>
 <script>
 'use strict';
-var APP_VER = 9;
+var APP_VER = 10;
 /* ===== 小道具 ===== */
 var COL = [ // [地, 文字, 帯]
  ['#E3E6EA','#36424C','#7C8A95'],['#CFE3FB','#0B3D78','#2F78C8'],['#CDEBD3','#14532D','#2E9B55'],['#FDDDB8','#6E3403','#E08A25'],
@@ -505,24 +505,33 @@ function detail(o) {
     !TV && btn('＋ この現場に人を追加', function () { form({ p: [], d: [d], s: s }); }, 'go'));
   watch({ d: d, s: s });
 }
-/* 現場の略称と元請けを入れる */
+/* 現場の略称と元請けを入れる。n が空なら新しい現場の登録 */
 function siteForm(n, back) {
-  var o = site(n), er = h('p', { cls: 'err', role: 'alert' });
+  var isNew = !n, o = isNew ? {} : site(n), er = h('p', { cls: 'err', role: 'alert' });
   var inp = function (v, max, ph, lb) { return h('input', { type: 'text', maxlength: max, value: v || '', placeholder: ph, 'aria-label': lb }); };
   var k = inp(o.k, 20, '例：○○小', '略称'), m = inp(o.m, 40, '例：○○建設', '元請け'), ms = [];
   S.data.sites.forEach(function (x) { if (x.m && ms.indexOf(x.m) < 0) ms.push(x.m); });
-  open('現場の情報', [h('div', { cls: 'tag dt', style: cst(siteCol(n)) + ';margin-top:12px' }, h('span', {}, n)),
-    h('h3', {}, '略称（ボードに出す短い名前）'), k, h('p', { cls: 'help' }, '空のままなら、長い現場名だけ途中までの表示になります。'),
-    h('h3', {}, '元請け'), m,
+  var nn = inp('', 40, '例：○○小学校 LED改修工事', '現場名');
+  var same = function (a) { return a.normalize('NFKC').replace(/\s+/g, '').toLowerCase(); };
+  var add = function (more) {
+    var bs = dlg.querySelectorAll('button'), dis = function (v) { bs.forEach(function (b) { b.disabled = v; }); };
+    if (saving) return;
+    var v = isNew ? nn.value.trim() : n, x = isNew && S.data.sites.filter(function (y) { return same(y.n) === same(v); })[0];
+    er.textContent = !v ? '現場名を入れてください' : HIDE.indexOf(v) >= 0 ? '「' + v + '」は一覧に出さない設定になっています' :
+      x ? '「' + x.n + '」はすでに登録されています' + (x.on ? '' : '。「設定」の現場の一覧で「再開」を押すと、また選べます') : '';
+    if (er.textContent) return er.scrollIntoView({ block: 'nearest' });
+    dis(true);
+    var q = { a: 'site', n: v, ab: k.value.trim(), pc: m.value.trim() }; if (isNew) q.on = true;
+    post(q).then(function (r) {
+      if (r.ok) { if (more) siteForm('', back); else back(); return toast(isNew ? '「' + v + '」を登録しました' : '保存しました'); }
+      dis(false); er.textContent = r.err === 'key' ? '合言葉が違います。招待リンクで設定し直してください' : r.msg || '保存できませんでした。もう一度押してください';
+    });
+  };
+  open(isNew ? '現場を登録' : '現場の情報', [isNew ? [h('h3', {}, '現場名（正式な名前）'), nn] : h('div', { cls: 'tag dt', style: cst(siteCol(n)) + ';margin-top:12px' }, h('span', {}, n)),
+    h('h3', {}, '略称（ボードに出す短い名前・なくても可）'), k, h('p', { cls: 'help' }, '空のままなら、長い現場名だけ途中までの表示になります。'),
+    h('h3', {}, '元請け' + (isNew ? '（なくても可）' : '')), m,
     ms.length > 0 && h('div', { cls: 'chips', style: 'margin-top:8px' }, ms.map(function (x) { return btn(x, function () { m.value = x; }); })), er],
-    [btn('戻る', back), btn('保存', function () {
-      var bs = dlg.querySelectorAll('button'), dis = function (v) { bs.forEach(function (b) { b.disabled = v; }); };
-      if (saving) return; dis(true); er.textContent = '';
-      post({ a: 'site', n: n, ab: k.value.trim(), pc: m.value.trim() }).then(function (r) {
-        if (r.ok) { back(); return toast('保存しました'); }
-        dis(false); er.textContent = r.err === 'key' ? '合言葉が違います。招待リンクで設定し直してください' : r.msg || '保存できませんでした。もう一度押してください';
-      });
-    }, 'go')]);
+    [btn('戻る', back), isNew && btn('続けて登録', function () { add(true); }), btn(isNew ? '登録' : '保存', function () { add(false); }, 'go')]);
 }
 function count(g) { var n = {}; g.xs.forEach(function (x) { n[x.p] = 1; }); return Object.keys(n).length; }
 /* モニターのカレンダーで「ほか○件」を押したとき：その日の現場をすべて出す */
@@ -890,7 +899,7 @@ function settings() {
     S.data && S.data.ver > 2 && [h('h3', {}, '会社の休み'), h('div', { cls: 'chips' }, btn('会社の休みを登録・取り消し', offForm))],
     S.data && [h('h3', {}, '書き込む人の名前　', h('span', {}, S.me || '未選択')), h('div', { cls: 'chips' }, btn('名前を選び直す', function () { S.me = ''; needMe(function () {}); })),
       h('h3', {}, '現場名の表示（この機器だけ）'), h('div', { cls: 'chips' }, shBtn()),
-      h('h3', {}, '現場の一覧'), h('p', { cls: 'help' }, '現場名を押すと、色・略称・元請けを変えられます。「終了」にすると入力画面に出なくなります。入力済みの予定は残ります。'),
+      h('h3', {}, '現場の一覧'), S.data.ver > 1 && h('div', { cls: 'chips' }, btn('＋ 現場を登録', function () { siteForm('', settings); }, 'go')), h('p', { cls: 'help' }, '現場名を押すと、色・略称・元請けを変えられます。「終了」にすると入力画面に出なくなります。入力済みの予定は残ります。'),
       sitesList().map(function (s) { return h('div', {}, h('div', { cls: 'srw' }, btn(s.n, function () { pal = pal === s.n ? '' : s.n; settings(); }, 'tag', { style: cst(COL[s.c]) + (s.on ? '' : ';opacity:.55'), 'aria-label': s.n + 'の色・略称・元請けを変える' }), siteAll(s.n).length > 0 && btn('予定を削除', function () { bulk({ s: s.n, w: 'next' }); }, 'danger', { 'aria-label': s.n + 'の予定をまとめて削除' }), btn(s.on ? '終了' : '再開', function () { act({ a: 'site', n: s.n, on: !s.on }); })),
         pal === s.n && S.data.ver > 1 && h('div', { style: 'padding-top:8px' }, btn('略称・元請けを直す', function () { siteForm(s.n, settings); })),
         pal === s.n && h('div', { cls: 'pal' }, COL.map(function (c, i) { return btn(i === s.c ? '✓' : '', function () { pal = ''; act({ a: 'site', n: s.n, c: i }); }, '', { style: 'background:' + c[0] + ';border-color:' + c[2] + ';color:' + c[1], 'aria-label': '色' + i }); }))); })],
