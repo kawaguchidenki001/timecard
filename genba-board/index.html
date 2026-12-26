@@ -177,6 +177,8 @@ input[type=text]{width:100%;min-height:46px;border:1px solid #93A4AE;border-radi
 .dr .nm{font-size:17px}.dr p{margin:4px 0 0;font-size:17px;overflow-wrap:anywhere}.dr small{display:block;margin-top:3px;color:var(--sub);font-size:12px}
 .dr button{grid-column:2;grid-row:1}.dr>div{grid-column:1;min-width:0}
 .dl{display:grid;gap:8px;padding-top:12px}
+.si{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:2px solid var(--line);font-size:16px}.si>div{flex:1;min-width:0;overflow-wrap:anywhere}.si b{font-size:18px}.si .no{color:var(--sub)}
+body.tv .si,body.tv .si b{font-size:2.8vh}
 .db .bulk{width:100%;margin-top:14px}
 .del{flex:1;min-height:50px;font-size:17px;font-weight:700;background:var(--sun);border-color:var(--sun);color:#fff}
 body.tv dialog{width:min(70vw,1200px);margin:auto;border-radius:1vh}
@@ -233,7 +235,7 @@ body.tv .note{font-size:2vh;margin-bottom:.8vh;border-radius:.5vh}
 <dialog id="dlg"></dialog>
 <script>
 'use strict';
-var APP_VER = 5;
+var APP_VER = 6;
 /* ===== 小道具 ===== */
 var COL = [ // [地, 文字, 帯]
  ['#E3E6EA','#36424C','#7C8A95'],['#CFE3FB','#0B3D78','#2F78C8'],['#CDEBD3','#14532D','#2E9B55'],['#FDDDB8','#6E3403','#E08A25'],
@@ -311,7 +313,7 @@ if (cfg && okUrl(cfg.u)) {
 if (cfg && !okUrl(cfg.u)) cfg = null;
 if (!isIOS && !TV && /^http/.test(location.protocol)) document.head.appendChild(h('link', { rel: 'manifest', href: 'manifest.webmanifest' }));
 
-var S = { data: null, st: 'load', msg: '', okAt: 0, view: LS.get('view') || (innerWidth >= 900 ? 'week' : 'day'), by: LS.get('by') || 'person', day: today(), wk: today(), n: LS.get('tvn') === 14 || qs.get('days') === '14' ? 14 : 7, me: LS.get('me') || '', mo: today().slice(0, 7) + '-01', tv: LS.get('tvv') || 'week' };
+var S = { sh: LS.get('sh') !== false, data: null, st: 'load', msg: '', okAt: 0, view: LS.get('view') || (innerWidth >= 900 ? 'week' : 'day'), by: LS.get('by') || 'person', day: today(), wk: today(), n: LS.get('tvn') === 14 || qs.get('days') === '14' ? 14 : 7, me: LS.get('me') || '', mo: today().slice(0, 7) + '-01', tv: LS.get('tvv') || 'week' };
 if (qs.get('days') === '7') S.n = 7;
 if (/^(week|list|month)$/.test(qs.get('mode') || '')) S.tv = qs.get('mode');
 
@@ -327,7 +329,7 @@ function call(p) {
     .then(function (r) { clearTimeout(to); return r; });
 }
 function take(r) {
-  if (r.entries) { S.data = { rev: r.rev, name: r.name, people: r.people, sites: r.sites, entries: r.entries }; if (cfg) LS.set('data', S.data); }
+  if (r.entries) { S.data = { rev: r.rev, name: r.name, people: r.people, sites: r.sites, entries: r.entries, ver: r.ver || 1 }; if (cfg) LS.set('data', S.data); }
   if (r.ok || r.err === 'conflict') { S.st = 'ok'; S.okAt = Date.now(); S.msg = ''; }
   else { S.st = r.err === 'net' ? 'net' : r.err === 'key' ? 'key' : r.err === 'busy' ? S.st : 'err'; S.msg = r.msg || ''; }
 }
@@ -364,15 +366,15 @@ function demo(p) {
       E.push(i % 7 === 2 ? e(i, D, '休み') : e(i, D, s1, i % 7 === 3 ? '高所作業車' : ''));
       if (i % 7 !== 4) E.push(e(i, F, i % 7 === 1 ? s3 : s2)); if (i % 7 > 1) E.push(e(i, Z, s1, '', i % 7 === 5 ? '夜間' : '終日'));
     }
-    DEMO = { ok: true, rev: '1', name: '現場予定ボード', people: [A, B, C, D, F].map(function (n) { return { n: n, g: '社員' }; }).concat([X, Y, Z].map(function (n) { return { n: n, g: '協力業者' }; })),
-      sites: [['事務所', 1], ['現場調査', 7], ['休み', 0], [s1, 2], [s2, 3], [s3, 4]].map(function (a) { return { n: a[0], c: a[1], on: true }; }), entries: E };
+    DEMO = { ok: true, ver: 2, rev: '1', name: '現場予定ボード', people: [A, B, C, D, F].map(function (n) { return { n: n, g: '社員' }; }).concat([X, Y, Z].map(function (n) { return { n: n, g: '協力業者' }; })),
+      sites: [['事務所', 1], ['現場調査', 7], ['休み', 0], [s1, 2, '○○小', '見本建設'], [s2, 3, '', '見本工業'], [s3, 4]].map(function (a) { return { n: a[0], c: a[1], on: true, k: a[2] || '', m: a[3] || '' }; }), entries: E };
   }
   var ns = function (n) { if (!DEMO.sites.some(function (s) { return s.n === n; })) DEMO.sites.push({ n: n, c: DEMO.sites.length % 10 + 1, on: true }); };
   if (p.a === 'save') {
     var gone = (p.del || []).concat((p.upd || []).map(function (x) { return x.id; }));
     DEMO.entries = DEMO.entries.filter(function (x) { return gone.indexOf(x.id) < 0; });
     (p.add || []).concat(p.upd || []).forEach(function (x) { ns(x.s); DEMO.entries.push({ id: x.id, d: x.d, p: x.p, t: x.t, s: x.s, n: x.n, by: p.by, at: String(Date.now()) }); });
-  } else if (p.a === 'site') { ns(p.n); DEMO.sites.forEach(function (s) { if (s.n === p.n) { if (p.c !== undefined) s.c = p.c; if (p.on !== undefined) s.on = p.on; } }); }
+  } else if (p.a === 'site') { ns(p.n); DEMO.sites.forEach(function (s) { if (s.n === p.n) { if (p.c !== undefined) s.c = p.c; if (p.on !== undefined) s.on = p.on; if (p.ab !== undefined) s.k = p.ab; if (p.pc !== undefined) s.m = p.pc; } }); }
   if (p.a !== 'sync') DEMO.rev = String(+DEMO.rev + 1);
   else if (p.rev === DEMO.rev) return Promise.resolve({ ok: true, same: true, rev: DEMO.rev });
   return Promise.resolve(JSON.parse(JSON.stringify(DEMO)));
@@ -381,14 +383,23 @@ function demo(p) {
 /* ===== 表示の部品 ===== */
 var $ = function (id) { return document.getElementById(id); };
 function siteCol(n) { var s = S.data && S.data.sites.filter(function (x) { return x.n === n; })[0]; return COL[s ? s.c : 0]; }
+function site(n) { return (S.data && S.data.sites.filter(function (x) { return x.n === n; })[0]) || { n: n }; }
+/* ボードに出す短い現場名。略称があれば略称、なければ長い名前だけ10文字で省略（ほかの現場と見分けられなくなるときは省略しない） */
+function cut(n) { var a = Array.from(n); return a.length > 11 ? a.slice(0, 10).join('') + '…' : n; }
+function sname(n) {
+  if (!S.sh) return n;
+  var k = site(n).k; if (k) return k;
+  var c = cut(n); return c !== n && S.data.sites.some(function (x) { return x.n !== n && !x.k && cut(x.n) === c; }) ? n : c;
+}
+function shBtn(cls) { return btn(S.sh ? '現場名を略さない' : '現場名を略す', function () { S.sh = !S.sh; LS.set('sh', S.sh); draw(); if (!TV) settings(); }, cls || ''); }
 function cst(c) { return 'background:' + c[0] + ';color:' + c[1] + ';border-left-color:' + c[2]; }
 function list(d, p) {
   return S.data.entries.filter(function (x) { return x.d === d && (!p || x.p === p); })
     .sort(function (a, b) { var i = SLOTS.indexOf(a.t), j = SLOTS.indexOf(b.t); return (i === 0 ? -1 : i) - (j === 0 ? -1 : j) || (a.at < b.at ? -1 : 1); });
 }
 function tag(x, fn) {
-  return h(fn ? 'button' : 'div', { type: fn ? 'button' : null, cls: 'tag', style: cst(siteCol(x.s)), on: fn ? { click: function (ev) { ev.stopPropagation(); fn(x); } } : {} },
-    x.t !== '終日' && h('i', {}, x.t), h('span', {}, x.s, x.n && h('small', {}, x.n)));
+  return h(fn ? 'button' : 'div', { type: fn ? 'button' : null, cls: 'tag', title: x.s, style: cst(siteCol(x.s)), on: fn ? { click: function (ev) { ev.stopPropagation(); fn(x); } } : {} },
+    x.t !== '終日' && h('i', {}, x.t), h('span', {}, sname(x.s), x.n && h('small', {}, x.n)));
 }
 /* 名簿にいない人の予定も消えて見えないようにする */
 function folks(ds) {
@@ -449,7 +460,7 @@ function groups(d) {
 }
 function gtag(g, fn) {
   return h(fn ? 'button' : 'div', { type: fn ? 'button' : null, cls: 'tag', style: cst(siteCol(g.s)), on: fn ? { click: function () { fn(g); } } : {} },
-    h('span', {}, g.s, h('em', {}, g.who.map(function (w) { return nm(w.p, w.t); }), g.note && h('span', { cls: 'nt' }, g.note))));
+    h('span', {}, sname(g.s), h('em', {}, g.who.map(function (w) { return nm(w.p, w.t); }), g.note && h('span', { cls: 'nt' }, g.note))));
 }
 /* 現場名を押したとき：その日・その現場の内容（人・時間帯・メモ）を出す */
 var DT = null, dtTimer;
@@ -461,10 +472,31 @@ function detail(o) {
       !TV && btn('直す', function () { edit(x); }, '', { 'aria-label': x.p + 'の予定を直す' }));
   };
   open(mdw(d) + (d === today() ? ' 今日' : '') + 'の内容', [h('div', { cls: 'tag dt', style: cst(siteCol(s)) + ';margin-top:12px' }, h('span', { style: 'flex:1' }, s), g && h('span', {}, count(g) + '人')),
+    S.data.ver > 1 && h('div', { cls: 'si' }, h('div', {}, '元請け　', site(s).m ? h('b', {}, site(s).m) : h('span', { cls: 'no' }, '未入力')),
+      !TV && btn(site(s).m || site(s).k ? '直す' : '入れる', function () { siteForm(s, function () { detail({ d: d, s: s }); }); }, '', { 'aria-label': '元請けと略称を直す' })),
     g ? g.xs.map(row) : h('p', { cls: 'empty' }, 'この予定は、変更または削除されました'),
     !TV && siteAll(s).length > 0 && btn('この現場の予定をまとめて削除', function () { bulk({ s: s, d: d, w: 'day' }); }, 'danger bulk')],
     !TV && btn('＋ この現場に人を追加', function () { form({ p: [], d: [d], s: s }); }, 'go'));
   watch({ d: d, s: s });
+}
+/* 現場の略称と元請けを入れる */
+function siteForm(n, back) {
+  var o = site(n), er = h('p', { cls: 'err', role: 'alert' });
+  var inp = function (v, max, ph, lb) { return h('input', { type: 'text', maxlength: max, value: v || '', placeholder: ph, 'aria-label': lb }); };
+  var k = inp(o.k, 20, '例：○○小', '略称'), m = inp(o.m, 40, '例：○○建設', '元請け'), ms = [];
+  S.data.sites.forEach(function (x) { if (x.m && ms.indexOf(x.m) < 0) ms.push(x.m); });
+  open('現場の情報', [h('div', { cls: 'tag dt', style: cst(siteCol(n)) + ';margin-top:12px' }, h('span', {}, n)),
+    h('h3', {}, '略称（ボードに出す短い名前）'), k, h('p', { cls: 'help' }, '空のままなら、長い現場名だけ途中までの表示になります。'),
+    h('h3', {}, '元請け'), m,
+    ms.length > 0 && h('div', { cls: 'chips', style: 'margin-top:8px' }, ms.map(function (x) { return btn(x, function () { m.value = x; }); })), er],
+    [btn('戻る', back), btn('保存', function () {
+      var bs = dlg.querySelectorAll('button'), dis = function (v) { bs.forEach(function (b) { b.disabled = v; }); };
+      if (saving) return; dis(true); er.textContent = '';
+      post({ a: 'site', n: n, ab: k.value.trim(), pc: m.value.trim() }).then(function (r) {
+        if (r.ok) { back(); return toast('保存しました'); }
+        dis(false); er.textContent = r.err === 'key' ? '合言葉が違います。招待リンクで設定し直してください' : r.msg || '保存できませんでした。もう一度押してください';
+      });
+    }, 'go')]);
 }
 function count(g) { var n = {}; g.xs.forEach(function (x) { n[x.p] = 1; }); return Object.keys(n).length; }
 /* モニターのカレンダーで「ほか○件」を押したとき：その日の現場をすべて出す */
@@ -502,7 +534,7 @@ function calendar(ds, mo, cap, fn) {
     var gs = groups(d), n = gs.length > cap ? cap - 1 : gs.length;
     return h(fn ? 'button' : 'div', { type: fn ? 'button' : null, cls: 'cd' + (mo && d.slice(0, 7) !== mo.slice(0, 7) ? ' out' : '') + (d === T ? ' now' : '') + (fn && d === S.day ? ' sel' : ''), 'aria-label': fn ? mdw(d) + ' ' + gs.length + '件' : null, on: fn ? { click: function () { fn(d); } } : {} },
       h('b', { cls: dcls(d) }, h('span', {}, i === 0 || dt(d).getDate() === 1 ? md(d) : dt(d).getDate()), holiday(d) && h('small', {}, holiday(d))),
-      gs.slice(0, n).map(function (g) { return h('span', { cls: 'cc', style: cst(siteCol(g.s)), on: { click: function (ev) { ev.stopPropagation(); if (fn) fn(d); detail({ d: d, s: g.s }); } } }, g.s, h('em', {}, g.who.map(function (w) { return nm(w.p, w.t); }))); }),
+      gs.slice(0, n).map(function (g) { return h('span', { cls: 'cc', title: g.s, style: cst(siteCol(g.s)), on: { click: function (ev) { ev.stopPropagation(); if (fn) fn(d); detail({ d: d, s: g.s }); } } }, sname(g.s), h('em', {}, g.who.map(function (w) { return nm(w.p, w.t); }))); }),
       gs.length > n && h('span', { cls: 'more', on: fn ? {} : { click: function () { dayAll(d); } } }, 'ほか' + (gs.length - n) + '件'));
   }));
 }
@@ -520,7 +552,7 @@ function drawTV() {
   var sw = function (k, t) { return btn(t, function () { S.tv = k; LS.set('tvv', k); draw(); }, v === k ? 'on' : '', { 'aria-pressed': String(v === k) }); };
   if (S.data) w.appendChild(body(99)); else w.appendChild(h('p', { cls: 'empty' }, S.st === 'load' ? '読み込み中です' : 'まだ表示できる予定がありません'));
   a.appendChild(h('div', { cls: 'tvb' }, h('div', { cls: 'tvh' }, h('h1', {}, S.data ? S.data.name : '現場予定ボード'), h('span', { cls: 'd' }, mdw(today())), h('span', { cls: 't', id: 'clk' }, hm(Date.now())),
-    S.data && legend(v === 'month' ? range(monday(today()), 35) : range(today(), S.n)), h('span', { cls: 'st', id: 'st' }, stText()), h('div', { cls: 'seg' }, sw('week', '人別の表'), sw('list', '一覧'), sw('month', 'カレンダー')), v !== 'month' && btn(S.n === 7 ? '2週間にする' : '1週間にする', function () { S.n = S.n === 7 ? 14 : 7; LS.set('tvn', S.n); draw(); }), btn('全画面', function () { var d = document; if (d.fullscreenElement) d.exitFullscreen(); else if (d.documentElement.requestFullscreen) d.documentElement.requestFullscreen(); })),
+    S.data && legend(v === 'month' ? range(monday(today()), 35) : range(today(), S.n)), h('span', { cls: 'st', id: 'st' }, stText()), h('div', { cls: 'seg' }, sw('week', '人別の表'), sw('list', '一覧'), sw('month', 'カレンダー')), v !== 'month' && btn(S.n === 7 ? '2週間にする' : '1週間にする', function () { S.n = S.n === 7 ? 14 : 7; LS.set('tvn', S.n); draw(); }), shBtn(), btn('全画面', function () { var d = document; if (d.fullscreenElement) d.exitFullscreen(); else if (d.documentElement.requestFullscreen) d.documentElement.requestFullscreen(); })),
     notice(), w));
   fit(w);
   // それでも入りきらないときは、途中で切れて見えなくならないよう、1日の枚数か日数を減らす
@@ -582,7 +614,7 @@ function byPerson() {
 function bySite() {
   var b = h('div', { cls: 'board' }), gs = groups(S.day);
   gs.forEach(function (g) {
-    b.appendChild(h('div', { cls: 'srow' }, h('button', { type: 'button', cls: 'tag', style: cst(siteCol(g.s)), on: { click: function () { detail({ d: S.day, s: g.s }); } } }, h('span', { style: 'flex:1' }, g.s), h('span', {}, count(g) + '人')),
+    b.appendChild(h('div', { cls: 'srow' }, h('button', { type: 'button', cls: 'tag', style: cst(siteCol(g.s)), on: { click: function () { detail({ d: S.day, s: g.s }); } } }, h('span', { style: 'flex:1' }, sname(g.s)), h('span', {}, count(g) + '人')),
       h('div', { cls: 'who' }, g.xs.map(function (x) { return btn(x.p + (x.t !== '終日' ? '（' + x.t + '）' : '') + (x.n ? ' ' + x.n : ''), function () { edit(x); }, 'pe ' + grp(x.p)); }))));
   });
   if (!gs.length) b.appendChild(h('div', { cls: 'empty' }, 'この日の予定はまだありません'));
@@ -777,8 +809,10 @@ function settings() {
       h('p', { cls: 'help' }, 'リンクを知っている人は予定を見て書き込めます。社員以外には送らないでください。')],
     h('h3', {}, 'モニター表示'), h('div', { cls: 'chips' }, btn('この画面をモニター表示にする', function () { location.href = location.pathname + '?view=tv' + (cfg ? '#s=' + enc(cfg) : ''); })),
     S.data && [h('h3', {}, '書き込む人の名前　', h('span', {}, S.me || '未選択')), h('div', { cls: 'chips' }, btn('名前を選び直す', function () { S.me = ''; needMe(function () {}); })),
-      h('h3', {}, '現場の一覧'), h('p', { cls: 'help' }, '「終了」にすると入力画面に出なくなります。入力済みの予定は残ります。'),
-      S.data.sites.map(function (s) { return h('div', {}, h('div', { cls: 'srw' }, btn(s.n, function () { pal = pal === s.n ? '' : s.n; settings(); }, 'tag', { style: cst(COL[s.c]) + (s.on ? '' : ';opacity:.55'), 'aria-label': s.n + 'の色を変える' }), siteAll(s.n).length > 0 && btn('予定を削除', function () { bulk({ s: s.n, w: 'next' }); }, 'danger', { 'aria-label': s.n + 'の予定をまとめて削除' }), btn(s.on ? '終了' : '再開', function () { act({ a: 'site', n: s.n, on: !s.on }); })),
+      h('h3', {}, '現場名の表示（この機器だけ）'), h('div', { cls: 'chips' }, shBtn()),
+      h('h3', {}, '現場の一覧'), h('p', { cls: 'help' }, '現場名を押すと、色・略称・元請けを変えられます。「終了」にすると入力画面に出なくなります。入力済みの予定は残ります。'),
+      S.data.sites.map(function (s) { return h('div', {}, h('div', { cls: 'srw' }, btn(s.n, function () { pal = pal === s.n ? '' : s.n; settings(); }, 'tag', { style: cst(COL[s.c]) + (s.on ? '' : ';opacity:.55'), 'aria-label': s.n + 'の色・略称・元請けを変える' }), siteAll(s.n).length > 0 && btn('予定を削除', function () { bulk({ s: s.n, w: 'next' }); }, 'danger', { 'aria-label': s.n + 'の予定をまとめて削除' }), btn(s.on ? '終了' : '再開', function () { act({ a: 'site', n: s.n, on: !s.on }); })),
+        pal === s.n && S.data.ver > 1 && h('div', { style: 'padding-top:8px' }, btn('略称・元請けを直す', function () { siteForm(s.n, settings); })),
         pal === s.n && h('div', { cls: 'pal' }, COL.map(function (c, i) { return btn(i === s.c ? '✓' : '', function () { pal = ''; act({ a: 'site', n: s.n, c: i }); }, '', { style: 'background:' + c[0] + ';border-color:' + c[2] + ';color:' + c[1], 'aria-label': '色' + i }); }))); })],
     h('h3', {}, '接続設定（最初の1回だけ）'), u, h('div', { style: 'height:8px' }), k, er, h('div', { style: 'margin-top:10px' }, btn('保存して接続を確認', go)),
     h('p', { cls: 'help' }, '社員の方は招待リンクを開くだけで設定されます。ここの入力は不要です。'),
