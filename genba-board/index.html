@@ -172,10 +172,10 @@ input[type=text]{width:100%;min-height:46px;border:1px solid #93A4AE;border-radi
 .toast button{background:transparent;color:#FFD978;border-color:#6F8794;min-height:38px;white-space:nowrap}
 
 /* 会社の休み */
-.off:not(.now),td.off:not(.now),.cd.off:not(.now),tr.off:not(.now) td{background:#F6E3E1}
-.lrow.off:not(.now) .ld,.tvw.li tr.off:not(.now) th{background:#EFC9C5}
+.off:not(.now),td.off:not(.now),.cd.off:not(.now),tr.off:not(.now) td{background:#FDF5F4}
+.lrow.off:not(.now) .ld,.tvw.li tr.off:not(.now) th{background:#FAE8E6}
 .ofn{display:block;font-size:.78em;font-weight:700;overflow-wrap:anywhere}
-.ofc{display:block;background:var(--sun);color:#fff;border-radius:3px;padding:1px 4px;font-size:10px;font-weight:700;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ofc{display:block;background:#FADFDC;color:var(--sun);cursor:pointer;border-radius:3px;padding:1px 4px;font-size:10px;font-weight:700;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 @media(min-width:600px){.ofc{font-size:12px}}
 .tvw.li tr.off th small{display:block;margin:0;white-space:normal;overflow-wrap:anywhere}
 .tvw .ofc{font-size:calc(1.75vh*var(--z,1));padding:.15vh .35vw}
@@ -192,7 +192,7 @@ input[type=text]{width:100%;min-height:46px;border:1px solid #93A4AE;border-radi
 .dt{font-size:19px;padding:12px}
 .dr{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
 .dr .nm{font-size:17px}.dr p{margin:4px 0 0;font-size:17px;overflow-wrap:anywhere}.dr small{display:block;margin-top:3px;color:var(--sub);font-size:12px}
-.dr button{grid-column:2;grid-row:1}.dr>div{grid-column:1;min-width:0}
+.dr .db2{grid-column:2;grid-row:1;display:flex;gap:6px}.dr>div{grid-column:1;min-width:0}
 .dl{display:grid;gap:8px;padding-top:12px}
 .si{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:2px solid var(--line);font-size:16px}.si>div{flex:1;min-width:0;overflow-wrap:anywhere}.si b{font-size:18px}.si .no{color:var(--sub)}
 body.tv .si,body.tv .si b{font-size:2.8vh}
@@ -253,7 +253,7 @@ body.tv .note{font-size:2vh;margin-bottom:.8vh;border-radius:.5vh}
 <dialog id="dlg"></dialog>
 <script>
 'use strict';
-var APP_VER = 12;
+var APP_VER = 13;
 /* 保存先。公開されるのはアドレスだけで、中身を見るにはパスワード（スプレッドシートの「設定」シートの合言葉）が要る。パスワードはここに書かない */
 var HOME = 'https://script.google.com/macros/s/AKfycbzdX-y4rAYNpXDNBX5hGXtjuwCClgsTNi9ylQzQQgBwq_VGj5NIYmGyFbc-O_zVuWWe/exec';
 /* ===== 小道具 ===== */
@@ -498,15 +498,16 @@ function gtag(g, fn) {
 var DT = null, dtTimer;
 function detail(o) {
   var d = o.d, s = o.s, g = groups(d).filter(function (x) { return x.s === s; })[0];
+  var er = h('p', { cls: 'err', role: 'alert' });
   var row = function (x) {
     return h('div', { cls: 'dr' }, h('div', {}, nm(x.p), h('span', {}, ' ' + x.t), x.n && h('p', {}, x.n),
       h('small', {}, '書いた人：' + (x.by || '（シートに直接入力）') + (/^\d{4}-/.test(x.at) ? '　' + md(x.at.slice(0, 10)) + ' ' + x.at.slice(11, 16) : ''))),
-      !TV && btn('直す', function () { edit(x); }, '', { 'aria-label': x.p + 'の予定を直す' }));
+      !TV && h('span', { cls: 'db2' }, btn('直す', function () { edit(x); }, '', { 'aria-label': x.p + 'の予定を直す' }), s === '休み' && btn('削除', function () { delOne(x, er); }, 'danger', { 'aria-label': x.p + 'の休みを削除' })));
   };
   open(mdw(d) + (d === today() ? ' 今日' : '') + 'の内容', [h('div', { cls: 'tag dt', style: cst(siteCol(s)) + ';margin-top:12px' }, h('span', { style: 'flex:1' }, s), g && h('span', {}, count(g) + '人')),
     S.data.ver > 1 && h('div', { cls: 'si' }, h('div', {}, '元請け　', site(s).m ? h('b', {}, site(s).m) : h('span', { cls: 'no' }, '未入力')),
       !TV && btn(site(s).m || site(s).k ? '直す' : '入れる', function () { siteForm(s, function () { detail({ d: d, s: s }); }); }, '', { 'aria-label': '元請けと略称を直す' })),
-    g ? g.xs.map(row) : h('p', { cls: 'empty' }, 'この予定は、変更または削除されました'),
+    g ? g.xs.map(row) : h('p', { cls: 'empty' }, 'この予定は、変更または削除されました'), er,
     !TV && siteAll(s).length > 0 && btn('この現場の予定をまとめて削除', function () { bulk({ s: s, d: d, w: 'day' }); }, 'danger bulk')],
     !TV && btn('＋ この現場に人を追加', function () { form({ p: [], d: [d], s: s }); }, 'go'));
   watch({ d: d, s: s });
@@ -575,7 +576,7 @@ function calendar(ds, mo, cap, fn) {
     var gs = groups(d), n = gs.length > cap ? cap - 1 : gs.length;
     return h(fn ? 'button' : 'div', { type: fn ? 'button' : null, cls: 'cd' + (mo && d.slice(0, 7) !== mo.slice(0, 7) ? ' out' : '') + (d === T ? ' now' : '') + (off(d) ? ' off' : '') + (fn && d === S.day ? ' sel' : ''), 'aria-label': fn ? mdw(d) + (off(d) ? ' ' + off(d) : '') + ' ' + gs.length + '件' : null, on: fn ? { click: function () { fn(d); } } : {} },
       h('b', { cls: dcls(d) }, h('span', {}, i === 0 || dt(d).getDate() === 1 ? md(d) : dt(d).getDate()), holiday(d) && h('small', {}, holiday(d))),
-      off(d) && h('span', { cls: 'ofc' }, off(d)),
+      off(d) && h('span', { cls: 'ofc', on: fn ? { click: function (ev) { ev.stopPropagation(); fn(d); offDetail(d); } } : {} }, off(d)),
       gs.slice(0, n).map(function (g) { return h('span', { cls: 'cc', title: g.s, style: cst(siteCol(g.s)), on: { click: function (ev) { ev.stopPropagation(); if (fn) fn(d); detail({ d: d, s: g.s }); } } }, sname(g.s), h('em', {}, g.who.map(function (w) { return nm(w.p, w.t); }))); }),
       gs.length > n && h('span', { cls: 'more', on: fn ? {} : { click: function () { dayAll(d); } } }, 'ほか' + (gs.length - n) + '件'));
   }));
@@ -629,7 +630,7 @@ function drawMain() {
   m.appendChild(legend(V === 'week' ? range(monday(S.wk), 7) : V === 'list' ? range(S.wk, 28) : V === 'month' ? monthDays(S.mo) : [S.day]));
   if (V === 'list') m.appendChild(listRows(range(S.wk, 28)));
   else if (V === 'month') m.appendChild(h('div', { cls: 'two' }, calendar(monthDays(S.mo), S.mo, innerWidth < 600 ? 4 : 5, function (d) { S.day = S.wk = d; draw(); }),
-    h('div', {}, h('h2', { style: 'font-size:17px;margin:4px 2px 8px', cls: dcls(S.day) }, mdw(S.day) + (S.day === today() ? ' 今日' : '') + (dayName(S.day) ? '　' + dayName(S.day) : '')), bySite())));
+    h('div', {}, h('h2', { style: 'font-size:17px;margin:4px 2px 8px', cls: dcls(S.day) }, mdw(S.day) + (S.day === today() ? ' 今日' : '') + (dayName(S.day) ? '　' + dayName(S.day) : '')), offBar(), bySite())));
   else if (V === 'week') {
     var wr = h('div', { cls: 'wrap' }, weekTable(range(monday(S.wk), 7), false)); m.appendChild(wr);
     if (sc) wr.scrollLeft = sx; else { var n = wr.querySelector('thead .now'); if (n) wr.scrollLeft = n.offsetLeft - 96; }
@@ -637,6 +638,7 @@ function drawMain() {
     var ws = range(monday(S.day), 7), T = today();
     m.appendChild(h('div', { cls: 'days' }, ws.map(function (d) { return btn([WD[dt(d).getDay()], h('b', {}, dt(d).getDate())], function () { S.day = S.wk = d; draw(); }, (d === S.day ? 'on ' : '') + (d === T ? 'td ' : '') + dcls(d), { 'aria-label': mdw(d) }); })));
     m.appendChild(h('h2', { style: 'font-size:17px;margin:4px 2px 8px', cls: dcls(S.day) }, mdw(S.day) + (S.day === T ? ' 今日' : '') + (dayName(S.day) ? '　' + dayName(S.day) : '')));
+    add(m, offBar());
     m.appendChild(S.by === 'person' ? byPerson() : bySite());
   }
   a.appendChild(btn('＋ 予定を入れる', function () { form({ p: [], d: [], wk: monday(wkv ? S.wk : S.day) }); /* 日付は選ばずに始める */ }, 'fab go'));
@@ -845,6 +847,39 @@ function drawOff() {
     h('p', { cls: 'help' }, '休みの日にも予定は入れられます。入力済みの予定は消えません。'),
     OF.err && h('p', { cls: 'err', role: 'alert' }, OF.err)
   ], ch ? btn('保存（' + [df.add.length && '登録' + df.add.length + '日', df.del.length && '取り消し' + df.del.length + '日'].filter(function (x) { return x; }).join('・') + '）', saveOff, 'go', { id: 'sv' }) : null);
+}
+/* 休みを押したとき：その場で取り消す */
+function offBar() {
+  return off(S.day) && S.data.ver > 2 && h('div', { cls: 'chips', style: 'margin:0 0 8px' }, btn(off(S.day) + 'を削除', function () { offDetail(S.day); }, 'danger'));
+}
+function offDetail(d) {
+  if (!off(d) || S.data.ver < 3) return;
+  var n = off(d), a = d, z = d, er = h('p', { cls: 'err', role: 'alert' });
+  while (off(plus(a, -1)) === n) a = plus(a, -1);
+  while (off(plus(z, 1)) === n) z = plus(z, 1);
+  var ds = []; for (var x = a; x <= z; x = plus(x, 1)) ds.push(x);
+  var del = function (xs) { return function () { F = null; needMe(function () { send1({ a: 'off', by: S.me, del: xs }, er, function () {
+    toast(n + 'を' + xs.length + '日分削除しました', ['元に戻す', function () {
+      post({ a: 'off', by: S.me, add: xs.map(function (d) { return { d: d, n: n }; }) }).then(function (r) { toast(r.ok ? '元に戻しました' : r.msg || '戻せませんでした'); });
+    }], 15000); }); }, true); }; };
+  open('会社の休み', [h('p', { style: 'font-size:19px;font-weight:700;margin:14px 0 4px' }, mdw(d) + '　' + n), h('p', { cls: 'help' }, '間違えて入れた休みを削除できます。この日の予定は消えません。'),
+    h('div', { cls: 'dl' }, btn(mdw(d) + 'だけ削除', del([d]), 'danger'), ds.length > 1 && btn(md(a) + '〜' + md(z) + 'の' + ds.length + '日間をまとめて削除', del(ds), 'danger')), er]);
+}
+/* 入力欄のない画面からの保存。失敗したときは er に理由を出す */
+function send1(p, er, done) {
+  if (saving) return;
+  var bs = dlg.querySelectorAll('button'); bs.forEach(function (b) { b.disabled = true; });
+  post(p).then(function (r) {
+    if (r.ok) { if (dlg.open) dlg.close(); return done(); }
+    var m = r.err === 'key' ? 'パスワードが違います。「設定」から入れ直してください' : r.msg || '削除できませんでした。もう一度押してください';
+    bs.forEach(function (b) { b.disabled = false; }); er.textContent = m; if (!er.isConnected) toast(m);
+  });
+}
+/* 個人の「休み」を1人分だけ消す */
+function delOne(x, er) {
+  F = null; needMe(function () { send1({ a: 'save', by: S.me, del: [x.id] }, er, function () {
+    toast(x.p + 'さんの休みを削除しました', ['元に戻す', function () { undoBulk([x]); }], 15000);
+  }); }, true);
 }
 function saveOff() {
   if (saving) return;
